@@ -184,7 +184,8 @@ export function openDatabase(path = ':memory:') {
   const mmapBytes = Number.isFinite(rawMmap) && rawMmap >= 0 ? Math.trunc(rawMmap) : 0;
   const rawBusy = Number(process.env.DEEPSEA_SQLITE_BUSY_TIMEOUT_MS || 5000);
   const busyMs = Number.isFinite(rawBusy) && rawBusy >= 100 ? Math.trunc(rawBusy) : 5000;
-  db.exec(`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = ${busyMs}; PRAGMA cache_size = ${cacheKb}; PRAGMA temp_store = MEMORY;${mmapBytes > 0 ? ` PRAGMA mmap_size = ${mmapBytes};` : ''}`);
+  db.exec(`PRAGMA busy_timeout = ${busyMs};`);
+  db.exec(`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA cache_size = ${cacheKb}; PRAGMA temp_store = MEMORY;${mmapBytes > 0 ? ` PRAGMA mmap_size = ${mmapBytes};` : ''}`);
   try {
     migrate(db);
   } catch (err) {

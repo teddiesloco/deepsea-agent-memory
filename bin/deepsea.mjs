@@ -248,12 +248,14 @@ const COMMANDS = {
     const server = await startHttpServer(engine, { host, port, tokens, publicKey: readKeyMaterial(process.env.DEEPSEA_PUBLIC_KEY), log });
     engine.startWorker({ intervalMs: 1000 });
     const mediaWorker = engine.mediaClient ? engine.startMediaWorker({ intervalMs: 5000, log }) : null;
+    const prewarmScopes = (process.env.DEEPSEA_PREWARM_SCOPES || '').split(',').map((s) => s.trim()).filter(Boolean);
     const maintenance = maintenanceIntervalMs > 0
       ? startMaintenance(engine, {
         scopes: maintenanceScopes,
         principalId,
         intervalMs: maintenanceIntervalMs,
         log,
+        prewarmScopes,
       })
       : null;
     engine.purgeExpired();
@@ -266,7 +268,6 @@ const COMMANDS = {
     process.on('unhandledRejection', onUnhandledRejection);
     const addr = server.address();
     print(`DeepSea Memory listening on http://${addr.address}:${addr.port}/api/deepsea`);
-    const prewarmScopes = (process.env.DEEPSEA_PREWARM_SCOPES || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (prewarmScopes.length && typeof engine.prewarmVectorIndexes === 'function') {
       // Defer background prewarm to next tick AFTER HTTP bind + listening announcement so /health is ready immediately on restart;
       // vectorIndexAsync single-flight deduplicates any early recall arriving mid-prewarm.

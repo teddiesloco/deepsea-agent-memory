@@ -49,7 +49,7 @@ if (opts.help) {
 let encoder;
 let encoderLabel = 'hashing (offline)';
 const rerankMode = opts.rerank ?? (process.env.DEEPSEA_ENCODER_URL ? 'auto' : 'off');
-const rerank = { mode: rerankMode, ...(opts.rerankTopK ? { topK: opts.rerankTopK } : {}) };
+const rerank = { mode: rerankMode, ...(opts.rerankTopK ? { topK: opts.rerankTopK } : {}), ...(process.env.DEEPSEA_RERANK_TIMEOUT_MS ? { timeoutMs: Number(process.env.DEEPSEA_RERANK_TIMEOUT_MS) } : {}) };
 if (process.env.DEEPSEA_ENCODER_URL) {
   encoder = new HttpEncoderClient({
     endpoint: process.env.DEEPSEA_ENCODER_URL,

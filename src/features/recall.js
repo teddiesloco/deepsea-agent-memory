@@ -4,7 +4,7 @@
 import { inspectInjectionOnly } from '../purity_gate.js';
 import { codeOf, invalid, memoryError, MemoryError } from '../errors.js';
 import { blobToVec, cosineSim } from '../encoder.js';
-import { escapeXml, estimateTokens, fold, hasDiacritics, ngrams, tokenize } from '../text.js';
+import { enStem, escapeXml, estimateTokens, fold, hasDiacritics, ngrams, tokenize } from '../text.js';
 import { parseTimeWindow, ymd } from '../time_window.js';
 import { getBm25Params, normalizeBm25, entityCountWeight } from '../ports/entity_query_scoring.js';
 import { selectWithTemporalCoverage, TEMPORAL_COVERAGE_BUCKETS, TEMPORAL_ENTRY_POINTS, TEMPORAL_POOL_SIZE, TOKEN_BUDGETS } from '../ports/recall_time_buckets.js';
@@ -167,8 +167,8 @@ const VI_STOPWORDS = new Set([
 
 const BAO_INTERROGATIVE_NEXT = new Set(['nhieu', 'lau', 'gio', 'xa', 'nho']);
 
-const RECENCY_QUERY_RE = /\b(?:hien nay|hien tai|bay gio|hien gio|hien hanh|moi nhat|dang ap dung|sau dieu chinh|cap nhat|hien dang|current|currently|latest|newest|nowadays|now|still|recent|recently)\b/;
-const UPDATE_DOC_RE = /\b(?:dieu chinh|cap nhat|thay doi|thong bao|ap dung tu|hieu luc tu|doi thanh|tang len|giam con|moi nhat|updated|revised|effective from|changed to|new price|new rate)\b/;
+const RECENCY_QUERY_RE = /\b(?:hien nay|hien tai|bay gio|hien gio|hien hanh|moi nhat|dang ap dung|sau dieu chinh|cap nhat|hien dang|hien (?:dat|o|co|la|ap dung|dung|lam|thuoc|nam|giu|tinh|chuyen|mo|dong)|current|currently|latest|newest|most recent|as of now|nowadays|now|still|recent|recently|after (?:the )?(?:update|change|adjustment|revision))\b/;
+const UPDATE_DOC_RE = /\b(?:dieu chinh|cap nhat|thay doi|thong bao|ap dung tu|hieu luc tu|doi thanh|doi len|doi sang|chuyen sang|tu nay|ke tu|tang len|giam con|moi nhat|updated|revised|effective from|effective|changed to|moved to|switched to|increased to|decreased to|new price|new rate)\b/;
 
 const CAPITALIZED_IGNORE = new Set([
   'cho', 'trong', 'theo', 'hien', 'muc', 'gia', 'chinh', 'quy', 'hop', 'bao',
@@ -187,6 +187,15 @@ const CAPITALIZED_IGNORE = new Set([
   'about', 'according', 'based', 'between', 'both', 'each', 'many', 'much', 'most', 'some', 'which', 'whose', 'whom',
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
   'january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
+  'spring', 'summer', 'autumn', 'fall', 'winter',
+  'yes', 'no', 'ok', 'okay', 'hi', 'hey', 'hello', 'thanks', 'thank', 'please', 'sorry', 'sure', 'well',
+  'also', 'still', 'just', 'even', 'very', 'really', 'ever', 'never', 'always', 'often', 'sometimes', 'usually',
+  'today', 'yesterday', 'tomorrow', 'tonight', 'morning', 'afternoon', 'evening', 'night', 'weekend',
+  'first', 'second', 'third', 'last', 'next', 'other', 'another', 'only', 'every', 'all', 'any', 'either', 'neither',
+  'however', 'although', 'though', 'because', 'therefore', 'meanwhile', 'instead', 'otherwise', 'maybe', 'perhaps',
+  'probably', 'actually', 'basically', 'literally', 'finally', 'recently', 'currently', 'originally', 'previously',
+  'mom', 'dad', 'mother', 'father', 'sister', 'brother', 'aunt', 'uncle', 'grandma', 'grandpa', 'mr', 'mrs', 'ms', 'dr', 'prof',
 ]);
 
 function isE5ModelName(model) {
@@ -423,6 +432,793 @@ function bigramHitRatio(text, qTerms) {
 
 const CALENDAR_DATE_ID_RE = /^(?:\d{4}[-_/]\d{1,2}[-_/]\d{1,2}|\d{1,2}[-_/]\d{1,2}(?:[-_/]\d{2,4})?)$/;
 
+const MAX_FUZZY_CANDIDATES = 24;
+const MAX_FUZZY_QUERY_TERMS = 64;
+const MIN_FUZZY_TOKEN_LEN = 4;
+const MAX_EDIT_DIST_SHORT = 1;
+const MAX_EDIT_DIST_LONG = 2;
+
+const UNICODE_ALNUM_RE = /[\p{L}\p{N}]/u;
+const _dlBufA = new Int16Array(64);
+const _dlBufB = new Int16Array(64);
+const _dlBufC = new Int16Array(64);
+
+const ENTITY_GENERIC_SUFFIXES = new Set([
+  'co', 'corp', 'inc', 'ltd', 'llc', 'jsc', 'company', 'group', 'holdings',
+  'tnhh', 'cp', 'cong', 'ty', 'cty',
+]);
+
+const ENTITY_CONTAINER_WORDS = new Set([
+  'warehouse', 'company', 'corp', 'store', 'shop', 'hotel', 'homestay',
+  'office', 'branch', 'service', 'system', 'plan', 'package', 'tier',
+  'contract', 'project', 'team', 'department', 'port', 'ship', 'boat',
+  'kho', 'cong', 'ty', 'cty', 'cua', 'hang', 'phong', 'goi', 'tau', 'cang',
+  'he', 'thong', 'nha', 'chi', 'nhanh', 'hop', 'dong', 'du', 'an', 'doi',
+  'don', 'thung', 'chai', 'bo', 'suat', 'cai', 'chiec', 'loai',
+]);
+
+const QUESTION_FILLER_TOKENS = new Set([
+  'ten', 'thong', 'tin', 'chi', 'tiet', 'noi', 'dung', 'loai', 'muc',
+  'quy', 'dinh', 'dich', 'vu', 'cach', 'thuc', 'tinh', 'trang', 'thai',
+  'van', 'de', 'viec', 'dieu', 'khoan', 'so', 'luong', 'ghi', 'chu',
+  'tom', 'tat',
+  'detail', 'details', 'info', 'information', 'content', 'contents',
+  'name', 'named', 'type', 'kind', 'status', 'rule', 'rules', 'policy',
+  'policies', 'term', 'terms', 'explain', 'describe', 'list', 'show',
+  'give', 'using', 'used', 'use', 'called', 'known', 'note', 'notes', 'summary',
+]);
+
+const DIMENSION_QUESTION_TOKENS = new Set([
+  'thoi', 'gian', 'chi', 'phi', 'gia', 'muc', 'so', 'luong', 'ten', 'loai',
+  'cach', 'noi', 'dung', 'thong', 'tin', 'tiet', 'dich', 'vu', 'bao', 'lau',
+  'gio', 'ngay', 'thang', 'nam', 'tuan', 'phut', 'han', 'lich', 'dia',
+  'time', 'duration', 'cost', 'price', 'fee', 'number', 'count', 'amount',
+  'quantity', 'status', 'detail', 'details', 'info', 'information', 'name',
+  'type', 'kind', 'value', 'way', 'reason', 'date', 'schedule', 'hours',
+]);
+
+const TEMPORAL_MODIFIER_EXACT = new Set([
+  'hiện', 'tại', 'nay', 'mới', 'nhất', 'cũ', 'trước', 'sau', 'gần', 'đây',
+  'sắp', 'tới', 'qua', 'ngoái', 'mai', 'sáng', 'trưa', 'chiều', 'tối',
+  'đêm', 'cuối', 'đầu', 'giữa', 'tuần', 'tháng', 'năm', 'ngày', 'quý', 'giờ', 'phút',
+  'current', 'currently', 'latest', 'newest', 'recent', 'recently', 'last',
+  'next', 'previous', 'past', 'future', 'now', 'today', 'yesterday', 'tomorrow',
+  'ago', 'early', 'late', 'morning', 'afternoon', 'evening', 'night', 'weekend',
+]);
+
+const TEMPORAL_MODIFIER_UNACCENTED = new Set([
+  'hien', 'truoc', 'sau', 'tuan', 'thang', 'ngay', 'sang', 'trua', 'chieu',
+  'cuoi', 'giua', 'current', 'currently', 'latest', 'newest', 'recent', 'recently',
+  'last', 'next', 'previous', 'past', 'future', 'now', 'today', 'yesterday', 'tomorrow',
+  'ago', 'early', 'late', 'morning', 'afternoon', 'evening', 'night', 'weekend',
+]);
+
+const GENERIC_ATTRIBUTE_VERBS = new Set([
+  'cost', 'costs', 'work', 'works', 'run', 'runs', 'use', 'uses', 'used',
+  'using', 'mean', 'means', 'happen', 'happens', 'cover', 'covers',
+  'include', 'includes', 'offer', 'offers', 'provide', 'provides',
+  'dung', 'chay', 'lam', 'gom', 'co', 'ban', 'mua', 'thue', 'dat', 'huy',
+  'giao', 'nhan', 'mo', 'dong', 'gui', 'tra', 'thanh', 'toan',
+]);
+
+const COMPOUND_NON_MODIFIER_EXACT = new Set([
+  // Common English linking/main verbs, generic container nouns, and evaluative/descriptive adjectives
+  'is', 'are', 'was', 'were', 'be', 'been', 'being', 'has', 'have', 'had',
+  'do', 'does', 'did', 'can', 'could', 'will', 'would', 'shall', 'should',
+  'may', 'might', 'must', 'runs', 'run', 'uses', 'use', 'used', 'using',
+  'stores', 'store', 'stored', 'covers', 'cover', 'covered', 'supports',
+  'support', 'supported', 'provides', 'provide', 'provided', 'applies',
+  'apply', 'applied', 'includes', 'include', 'included', 'contains',
+  'contain', 'contained', 'requires', 'require', 'required', 'starts',
+  'start', 'started', 'ends', 'end', 'ended', 'lists', 'list', 'listed',
+  'allows', 'allow', 'allowed', 'prohibits', 'prohibit', 'prohibited',
+  'forbids', 'forbid', 'forbidden', 'retains', 'retain', 'retained',
+  'keeps', 'keep', 'kept', 'gives', 'give', 'gave', 'takes', 'take',
+  'works', 'work', 'costs', 'cost', 'means', 'mean', 'shows', 'show',
+  'offers', 'offer', 'handles', 'handle', 'makes', 'make', 'comes', 'come',
+  'goes', 'go', 'sets', 'set', 'gets', 'get', 'holds', 'hold', 'saves',
+  'save', 'loads', 'load', 'reads', 'read', 'writes', 'write', 'sends',
+  'send', 'receives', 'receive', 'checks', 'check', 'returns', 'return',
+  'creates', 'create', 'updates', 'update', 'deletes', 'delete',
+  'encrypts', 'encrypt', 'encrypted', 'decrypts', 'decrypt', 'listens',
+  'listen', 'signed', 'sign', 'valued', 'opens', 'open', 'closes', 'close',
+  'policy', 'policies', 'rule', 'rules', 'plan', 'guide', 'manual',
+  'document', 'doc', 'config', 'setting', 'settings', 'process',
+  'procedure', 'system', 'service',
+  'favorite', 'favourite', 'best', 'worst', 'main', 'primary', 'major', 'minor',
+  'key', 'top', 'big', 'small', 'large', 'little', 'great', 'good', 'bad',
+  'nice', 'fun', 'cool', 'awesome', 'amazing', 'interesting', 'special', 'specific',
+  'particular', 'certain', 'general', 'common', 'typical', 'usual', 'normal',
+  'regular', 'average', 'total', 'exact', 'actual', 'real', 'true', 'original',
+  'initial', 'final', 'extra', 'additional', 'further', 'other', 'another',
+  'different', 'similar', 'related', 'various', 'several', 'multiple', 'many',
+  'few', 'own', 'personal', 'private', 'public', 'local', 'national', 'global',
+  'whole', 'entire', 'full', 'complete', 'free', 'near', 'far', 'long', 'short',
+  'high', 'low', 'deep', 'wide', 'hard', 'easy', 'fast', 'slow', 'young', 'old',
+  'elder', 'older', 'younger', 'famous', 'popular', 'beloved', 'dream', 'ideal',
+  'perfect', 'memorable', 'meaningful', 'important', 'significant', 'creative',
+  'artistic', 'outdoor', 'indoor', 'social', 'cultural', 'mental', 'physical',
+  'emotional', 'financial', 'professional', 'academic', 'educational', 'musical',
+  'visual', 'traditional', 'modern', 'classic', 'historical', 'natural', 'healthy',
+  'happy', 'sad', 'excited', 'proud', 'grateful', 'first', 'second', 'third',
+  // Common Vietnamese verbs, adjectives, predicates, and generic containers (exact accented forms)
+  'là', 'có', 'được', 'bị', 'chạy', 'dùng', 'lưu', 'trữ', 'giữ', 'gồm',
+  'áp', 'dụng', 'hỗ', 'trợ', 'cung', 'cấp', 'nhận', 'giao', 'mở', 'đóng',
+  'tăng', 'giảm', 'bán', 'mua', 'thuê', 'mượn', 'ký', 'lập', 'xuất', 'nhập', 'chốt',
+  'đặt', 'hủy', 'đổi', 'trả', 'gửi', 'mang', 'đem', 'cho', 'lấy', 'xem', 'hỏi',
+  'trực', 'phủ', 'ghi', 'chú', 'chỉ', 'cấm', 'bắt', 'buộc', 'yêu', 'cần', 'phải',
+  'cầu', 'quy', 'định', 'thực', 'hiện', 'khởi', 'hành', 'tổng', 'phục', 'vụ',
+  'kiểm', 'kê', 'tính', 'phí', 'giá', 'mức', 'tiền', 'chính', 'sách', 'hướng', 'dẫn',
+  'tài', 'liệu', 'hệ', 'thống', 'dịch', 'gói', 'hợp', 'đồng', 'nạp',
+  'báo', 'cáo', 'tiến', 'độ', 'giai', 'đoạn', 'hoàn', 'thành', 'tất', 'nghiệm', 'thu',
+  'mạnh', 'yếu', 'nhanh', 'chậm', 'tốt', 'xấu', 'rẻ', 'đắt', 'cao', 'thấp', 'miễn',
+  'đầy', 'đủ', 'sẵn', 'bao', 'phụ', 'thêm', 'bớt', 'ngoài', 'riêng', 'chung',
+  'cọc', 'thanh', 'toán', 'chuyển', 'khoản', 'nhiều', 'ít', 'nào', 'sao', 'thế',
+  'cụ', 'thể', 'cơ', 'bản', 'thường', 'đặc', 'biệt', 'tiêu', 'chuẩn', 'toàn', 'bộ',
+  'khác', 'tương', 'tự', 'lớn', 'nhỏ', 'nhất', 'hơn', 'kém', 'kèm', 'theo',
+  'tối', 'đa', 'thiểu', 'trung', 'bình', 'liên', 'quan', 'nữa', 'luôn', 'ngay',
+  'gấp', 'sớm', 'muộn', 'trễ', 'hỏa', 'tốc', 'lẻ', 'sỉ', 'thông', 'lưu', 'trú',
+]);
+
+const COMPOUND_NON_MODIFIER_UNACCENTED = new Set([
+  'chay', 'dung', 'luu', 'tru', 'giu', 'gom', 'ap', 'ho', 'tro', 'cung',
+  'nhan', 'giao', 'dong', 'tang', 'giam', 'thue', 'muon', 'xuat', 'nhap', 'chot',
+  'dat', 'huy', 'doi', 'tra', 'gui', 'mang', 'lay', 'xem', 'hoi',
+  'truc', 'phu', 'ghi', 'chu', 'buoc', 'yeu', 'quy', 'dinh', 'thuc', 'hien',
+  'khoi', 'hanh', 'tong', 'phuc', 'kiem', 'tinh', 'phi', 'gia', 'muc', 'tien',
+  'chinh', 'sach', 'huong', 'dan', 'tai', 'lieu', 'he', 'thong', 'dich',
+  'vu', 'goi', 'hop', 'bao', 'cao', 'do', 'giai', 'doan', 'hoan', 'thanh',
+  'manh', 'yeu', 'nhanh', 'cham', 'tot', 're', 'mien', 'coc', 'toan',
+  'thuong', 'dac', 'biet', 'tieu', 'chuan', 'khac', 'tuong', 'kem', 'theo',
+  'trung', 'binh', 'lien', 'quan', 'hoa', 'toc',
+  'policy', 'policies', 'rule', 'rules', 'plan',
+  'guide', 'manual', 'document', 'doc', 'config', 'setting', 'settings',
+  'process', 'procedure', 'system', 'service',
+]);
+
+const SMALL_NUMBER_WORDS = Object.freeze({
+  khong: '0', zero: '0',
+  mot: '1', one: '1', first: '1', nhat: '1',
+  hai: '2', two: '2', second: '2',
+  ba: '3', three: '3', third: '3',
+  bon: '4', tu: '4', four: '4', fourth: '4',
+  nam: '5', five: '5', fifth: '5',
+  sau: '6', six: '6', sixth: '6',
+  bay: '7', seven: '7', seventh: '7',
+  tam: '8', eight: '8', eighth: '8',
+  chin: '9', nine: '9', ninth: '9',
+  muoi: '10', ten: '10', tenth: '10',
+  eleven: '11', twelve: '12', thirteen: '13', fourteen: '14', fifteen: '15',
+  sixteen: '16', seventeen: '17', eighteen: '18', nineteen: '19',
+  twenty: '20', thirty: '30', forty: '40', fifty: '50', sixty: '60',
+  seventy: '70', eighty: '80', ninety: '90', hundred: '100', thousand: '1000',
+});
+
+const NUMBER_WORD_SET = new Set(Object.keys(SMALL_NUMBER_WORDS));
+
+const CONDITIONAL_ELIGIBILITY_RE = /(?:^|[^\p{L}\p{N}])(?:nếu|neu|có\s+được|co\s+duoc|có\s+bị|co\s+bi|có\s+mất|co\s+mat|có\s+tính|co\s+tinh|có\s+miễn|co\s+mien|có\s+phải|co\s+phai|có\s+cần|co\s+can|có\s+hỗ\s+trợ|co\s+ho\s+tro|có\s+áp\s+dụng|co\s+ap\s+dung|có\s+nhận|co\s+nhan|có\s+cho\s+phép|co\s+cho\s+phep|có\s+giảm|co\s+giam|có\s+tặng|co\s+tang|có\s+phụ\s+thu|co\s+phu\s+thu|đủ\s+điều\s+kiện|du\s+dieu\s+kien|được\s+không|duoc\s+khong|hay\s+không|hay\s+khong|muốn|muon|khi\s+(?:đặt|dat|mua|thuê|thue|gửi|gui)|tối\s+đa|toi\s+da|ít\s+nhất|it\s+nhat|thì|if|can\s+(?:i|we|you)|allowed\s+to|maximum|minimum|up\s+to|at\s+least|whether|more\s+than|less\s+than|over|under|exceed)(?=$|[^\p{L}\p{N}])/iu;
+const SPEC_NUMBER_PREFIX_RE = /(?:^|[^\p{L}\p{N}])(?:port|cổng|cong|version|ver|phiên\s+bản|phien\s+ban|node|nghị\s+định|nghi\s+dinh|điều|dieu|khoản|khoan|thông\s+tư|thong\s+tu|cấp|cap|hạng|hang|quận|quan|tầng|tang|phòng|phong|mã|ma|số|so|năm|nam|tháng|thang|giai\s+đoạn|giai\s+doan|tier|level|plan|model|series|gen|v)\s*$/iu;
+const LIST_COUNT_PREFIX_RE = /(?:^|[^\p{L}\p{N}])(?:what|which|name|list|give|find|mention|tell|kể|ke|nêu|neu|liệt\s+kê|liet\s+ke|cho\s+biết|cho\s+biet|top|the|these|those|all)\s*$/iu;
+const SCENARIO_COUNTABLE_AFTER_RE = /^\s*(?:người|nguoi|khách|khach|trẻ|tre|bé|be|phòng|phong|xe|ngày|ngay|đêm|dem|giờ|gio|tiếng|tieng|phút|phut|tuần|tuan|tháng|thang|năm|nam|lần|lan|cái|cai|chiếc|chiec|suất|suat|bộ|bo|thùng|thung|hộp|hop|món|mon|vé|ve|bàn|ban|chỗ|cho|số|so|vài|vai|ít|it|chút|chut|bước|buoc|điều|dieu|loại|loai|cách|cach|điểm|diem|mục|muc|lý\s+do|ly\s+do|people|persons?|guests?|kids?|children|rooms?|days?|nights?|hours?|minutes?|weeks?|months?|years?|times?|tickets?|items?|packs?|boxes?|copies|things?|reasons?|ways?|steps?|types?|kinds?|books?|movies?|places?|cities|countries|hobbies|pets?|dogs?|cats?|friends?|colors?|songs?|foods?|goals?|skills?|jobs?|classes|events?|trips?|photos?|pictures?|paintings?|gifts?|presents?|activities)(?=$|[^\p{L}\p{N}])/iu;
+const RELATIVE_PAST_YEAR_RE = /\b(?:last\s+year|a\s+year\s+ago|one\s+year\s+ago|year\s+before|năm\s+ngoái|nam\s+ngoai|năm\s+trước|nam\s+truoc)\b/i;
+const RELATIVE_YEARS_AGO_RE = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|hai|ba|bốn|bon|năm|nam)\s+(?:years?|năm|nam)\s+(?:ago|before|earlier|trước|truoc)\b/gi;
+const RELATIVE_NEXT_YEAR_RE = /\b(?:next\s+year|năm\s+sau|nam\s+sau|năm\s+tới|nam\s+toi)\b/i;
+
+const VI_NON_NEGATION_COMPOUNDS_RE = /(?:hàng\s+không|hang\s+khong|không\s+khí|khong\s+khi|không\s+gian|khong\s+gian|không\s+trung|khong\s+trung|chân\s+không|chan\s+khong|miễn\s+phí|mien\s+phi|không\s+(?:mất|tốn|tính|thu)\s+phí|khong\s+(?:mat|ton|tinh|thu)\s+phi|không\s+phụ\s+thu|khong\s+phu\s+thu|không\s+giới\s+hạn|khong\s+gioi\s+han)/giu;
+const EN_NEGATION_RE = /\b(?:not|never|neither|nor|cannot|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|hasn't|haven't|hadn't|couldn't|wouldn't|shouldn't|prohibit(?:s|ed|ing)?|forbid(?:s|den|ding)?|disallow(?:s|ed|ing)?|bans|banned|banning|exclude(?:s|d|ing)?|deny|denies|denied|refuse(?:s|d)?|unsupported|unable)\b|\bno\s+(?!longer\b|more\b)[a-z]{3,}\b/i;
+const EN_CAND_IMPLICIT_NEG_RE = /\b(?:without|none|nothing|nobody|nowhere|hardly|rarely|seldom|quit|stopped|stop|avoid(?:s|ed|ing)?|hate(?:s|d)?|dislike(?:s|d)?|lack(?:s|ed|ing)?|missing|absent|except|instead|no\s+longer|no\s+more|gave\s+up|give\s+up|free\s+of)\b/i;
+const EN_PROHIBITION_RE = /\b(?:prohibit(?:s|ed|ing)?|forbid(?:s|den|ding)?|disallow(?:s|ed|ing)?|bans|banned|banning|(?:not|never|cannot|can't|don't|doesn't|must\s+not|may\s+not)\s+(?:allow(?:s|ed|ing)?|permit(?:s|ted|ting)?|authorize(?:s|d)?|accept(?:s|ed)?|ingest(?:s|ed|ing)?))\b/i;
+const EN_PERMISSION_RE = /\b(?:allow(?:s|ed|ing)?|permit(?:s|ted|ting)?|authorize(?:s|d)?)\b/i;
+const EN_DOUBLE_NEG_ALLOW_RE = /\b(?:not|never|don't|doesn't|didn't)\s+(?:prohibit|forbid|ban|disallow)\b/i;
+
+const VI_NEGATION_ACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:không\s+(?:hỗ\s+trợ|cho\s+phép|được\s+phép|được|áp\s+dụng|nhận|bao\s+gồm|chấp\s+nhận|phải|cho|bán|cung\s+cấp|hoàn|trả|dùng|sử\s+dụng)|chưa\s+(?:hỗ\s+trợ|áp\s+dụng|cho\s+phép|được\s+phép|bàn\s+giao|thanh\s+toán)|chẳng|đừng|cấm|nghiêm\s+cấm|ngoại\s+trừ|loại\s+trừ|tuyệt\s+đối\s+không|(?:tại\s+sao|vì\s+sao)[^.?!]{0,60}?\s+không\s+[\p{L}]+)(?=$|[^\p{L}\p{N}])/iu;
+const VI_PROHIBITION_ACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:cấm|nghiêm\s+cấm|tuyệt\s+đối\s+không|không\s+được(?:\s+phép)?|không\s+cho\s+phép)(?=$|[^\p{L}\p{N}])/iu;
+const VI_PERMISSION_ACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:cho\s+phép|được\s+phép|chấp\s+thuận)(?=$|[^\p{L}\p{N}])/iu;
+const VI_DOUBLE_NEG_ALLOW_ACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:không\s+cấm|chưa\s+cấm)(?=$|[^\p{L}\p{N}])/iu;
+
+const VI_NEGATION_UNACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:khong\s+(?:duoc|cho|ho\s+tro|ap\s+dung|nhan|bao\s+gom|co|phai|ban|cho\s+phep|duoc\s+phep)|chua\s+(?:duoc|co|ho\s+tro|ap\s+dung|ban\s+giao|thanh\s+toan)|nghiem\s+cam|ngoai\s+tru|loai\s+tru|tuyet\s+doi\s+khong)(?=$|[^\p{L}\p{N}])/iu;
+const VI_PROHIBITION_UNACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:nghiem\s+cam|tuyet\s+doi\s+khong|khong\s+duoc(?:\s+phep)?|khong\s+cho\s+phep)(?=$|[^\p{L}\p{N}])/iu;
+const VI_PERMISSION_UNACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:cho\s+phep|duoc\s+phep|chap\s+thuan)(?=$|[^\p{L}\p{N}])/iu;
+const VI_DOUBLE_NEG_ALLOW_UNACCENTED_RE = /(?:^|[^\p{L}\p{N}])(?:khong\s+cam|chua\s+cam)(?=$|[^\p{L}\p{N}])/iu;
+
+const NEUTRAL_YES_NO_START_RE = /^\s*(?:(?:anh|chị|em|bạn|shop|ad|cho\s+(?:mình|em|tôi)\s+hỏi)[^?]{0,40}?)?(?:có\s+được|co\s+duoc|có\s+cho\s+phép|co\s+cho\s+phep|có\s+thể|co\s+the|can\s+(?:i|we|you)|may\s+(?:i|we)|is\s+it\s+(?:allowed|permitted)|are\s+(?:we|users|guests)\s+(?:allowed|permitted))\b/iu;
+const VI_EPISTEMIC_HEDGE_RE = /(?:^|[^\p{L}\p{N}])(?:không|khong|chưa|chua)\s+(?:biết|biet|rõ|ro|chắc|chac|nhớ|nho)(?=$|[^\p{L}\p{N}])/giu;
+const VI_POLITE_CHAIN = '(?:\\s+(?:ạ|a|nhé|nhe|nhỉ|nhi|nha|nhá|vậy|vay|thế|the|hả|ha|à|chứ|chu|hen|nghen|ơi|oi|đi|di|xíu|ta|nhở|shop|ad|anh|chị|chi|em|bạn|ban|bác|bac|cô|co|chú|chu|mình|minh|quán|quan))*';
+const VI_TAG_Q_RE = new RegExp(`(?:^|[\\s,])(?:đúng|dung|phải|phai|được|duoc)\\s+(?:không|khong)${VI_POLITE_CHAIN}(?=[?!.,;]|$)`, 'giu');
+const VI_OR_NOT_RE = new RegExp(`\\s+hay\\s+(?:không|khong|chưa|chua)${VI_POLITE_CHAIN}(?=[?!.,;]|$)`, 'giu');
+const VI_END_Q_RE = new RegExp(`\\s+(?:không|khong|chưa|chua)${VI_POLITE_CHAIN}\\s*(?=[?!,;]|$)`, 'giu');
+const VI_CO_KHONG_RE = new RegExp(`((?:^|[^\\p{L}\\p{N}])(?:có|co)\\s+[^.?!;]{1,120}?)\\s+(?:không|khong)${VI_POLITE_CHAIN}(?=[?!.,;]|\\s+(?:hay|hoặc|hoac|nếu|neu|vì|vi|vậy|vay|nhưng|nhung|mà|ma)\\b|$)`, 'giu');
+const VI_DA_CHUA_RE = new RegExp(`((?:^|[^\\p{L}\\p{N}])(?:đã|da)\\s+[^.?!;]{1,120}?)\\s+(?:chưa|chua)${VI_POLITE_CHAIN}(?=[?!.,;]|\\s+(?:hay|hoặc|hoac|nếu|neu)\\b|$)`, 'giu');
+const VI_TRAIL_POLITE_Q_RE = new RegExp(`\\s+(?:không|khong|chưa|chua)\\s+(?:ạ|a|nhé|nhe|nhỉ|nhi|nha|nhá|vậy|vay|thế|the|hả|ha|à|chứ|chu|ta|nhở|shop|ad|anh|chị|chi|em|bạn|ban)${VI_POLITE_CHAIN}(?=[?!.,;]|$)`, 'giu');
+
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasBoundedMatch(lowerText, tokenLower) {
+  if (!tokenLower) return false;
+  const tLen = tokenLower.length;
+  let pos = lowerText.indexOf(tokenLower);
+  while (pos !== -1) {
+    const leftOk = pos === 0 || !UNICODE_ALNUM_RE.test(lowerText[pos - 1]);
+    const rightPos = pos + tLen;
+    const rightOk = rightPos >= lowerText.length || !UNICODE_ALNUM_RE.test(lowerText[rightPos]);
+    if (leftOk && rightOk) return true;
+    pos = lowerText.indexOf(tokenLower, pos + 1);
+  }
+  return false;
+}
+
+function toneSignature(token) {
+  const s = String(token ?? '');
+  let ascii = true;
+  for (let i = 0; i < s.length; i += 1) {
+    if (s.charCodeAt(i) >= 128) { ascii = false; break; }
+  }
+  if (ascii) return '';
+  const nfd = s.normalize('NFD');
+  let sig = '';
+  for (let i = 0; i < nfd.length; i += 1) {
+    const ch = nfd[i];
+    if (ch === '\u0300' || ch === '\u0301' || ch === '\u0303' || ch === '\u0309' || ch === '\u0323') {
+      sig += ch;
+    }
+  }
+  return sig;
+}
+
+function hasToneConflictSig(qt, dExact) {
+  if (!qt) return false;
+  const dt = toneSignature(dExact);
+  if (!dt) return false;
+  return qt !== dt;
+}
+
+function isAdjacentTransposition(a, b) {
+  const la = a.length;
+  if (la !== b.length || la < 2) return false;
+  let i = 0;
+  while (i < la && a.charCodeAt(i) === b.charCodeAt(i)) i += 1;
+  if (i + 1 >= la) return false;
+  if (a.charCodeAt(i) !== b.charCodeAt(i + 1) || a.charCodeAt(i + 1) !== b.charCodeAt(i)) return false;
+  for (let k = i + 2; k < la; k += 1) {
+    if (a.charCodeAt(k) !== b.charCodeAt(k)) return false;
+  }
+  return true;
+}
+
+function boundedDamerauLevenshtein(a, b, maxDist) {
+  if (a === b) return 0;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  if (maxDist === 1) {
+    let i = 0;
+    const minL = la < lb ? la : lb;
+    while (i < minL && a.charCodeAt(i) === b.charCodeAt(i)) i += 1;
+    if (la === lb) {
+      let j = i + 1;
+      while (j < la && a.charCodeAt(j) === b.charCodeAt(j)) j += 1;
+      if (j === la) return 1;
+      if (i + 1 < la && a.charCodeAt(i) === b.charCodeAt(i + 1) && a.charCodeAt(i + 1) === b.charCodeAt(i)) {
+        let k = i + 2;
+        while (k < la && a.charCodeAt(k) === b.charCodeAt(k)) k += 1;
+        if (k === la) return 1;
+      }
+      return 2;
+    }
+    if (la === lb + 1) {
+      for (let k = i; k < lb; k += 1) {
+        if (a.charCodeAt(k + 1) !== b.charCodeAt(k)) return 2;
+      }
+      return 1;
+    }
+    for (let k = i; k < la; k += 1) {
+      if (a.charCodeAt(k) !== b.charCodeAt(k + 1)) return 2;
+    }
+    return 1;
+  }
+  const cols = lb + 1;
+  let prev2 = cols <= 64 ? _dlBufA : new Int16Array(cols);
+  let prev = cols <= 64 ? _dlBufB : new Int16Array(cols);
+  let curr = cols <= 64 ? _dlBufC : new Int16Array(cols);
+  for (let j = 0; j < cols; j += 1) prev[j] = j;
+  for (let i = 1; i <= la; i += 1) {
+    curr[0] = i;
+    let rowMin = i;
+    const ai = a.charCodeAt(i - 1);
+    for (let j = 1; j <= lb; j += 1) {
+      const bj = b.charCodeAt(j - 1);
+      const cost = ai === bj ? 0 : 1;
+      let v = prev[j] + 1;
+      const ins = curr[j - 1] + 1;
+      if (ins < v) v = ins;
+      const sub = prev[j - 1] + cost;
+      if (sub < v) v = sub;
+      if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === bj) {
+        const trans = prev2[j - 2] + 1;
+        if (trans < v) v = trans;
+      }
+      curr[j] = v;
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const tmp = prev2;
+    prev2 = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[lb] <= maxDist ? prev[lb] : maxDist + 1;
+}
+
+function hasRepeatedCharCollapse(a, b) {
+  if (Math.abs(a.length - b.length) !== 1) return false;
+  const longer = a.length > b.length ? a : b;
+  const shorter = a.length > b.length ? b : a;
+  for (let i = 0; i < longer.length; i += 1) {
+    if (i > 0 && longer.charCodeAt(i) === longer.charCodeAt(i - 1)) {
+      if (longer.slice(0, i) + longer.slice(i + 1) === shorter) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Fast bounded typo distance for OOV alphabetic non-stopword tokens (BR-evidence-gate-001).
+ * For short tokens (<=6 chars), guards against cross-word collisions in monosyllabic Vietnamese
+ * and short English words by requiring transposition, repeated-char collapse, or slot-adjacent context.
+ */
+function fuzzyTokenDistance(qTok, qToneSig, dTok, slotOk = false) {
+  const q = qTok.folded;
+  const d = dTok.folded;
+  const qLen = q.length;
+  const dLen = d.length;
+  const lenDiff = qLen > dLen ? qLen - dLen : dLen - qLen;
+  if (lenDiff > MAX_EDIT_DIST_LONG) return Infinity;
+  const minLen = qLen < dLen ? qLen : dLen;
+  const maxLen = qLen > dLen ? qLen : dLen;
+  if (maxLen < MIN_FUZZY_TOKEN_LEN || minLen < 3) return Infinity;
+  if (maxLen <= 6 && lenDiff > MAX_EDIT_DIST_SHORT) return Infinity;
+  if (q === d) return Infinity;
+  if (VI_STOPWORDS_EXACT.has(dTok.exact) || (dTok.exact === d && dLen <= 4 && VI_STOPWORDS.has(d))) return Infinity;
+
+  if (minLen === 3 && maxLen === 4) {
+    if (lenDiff !== 1) return Infinity;
+    if (q.charCodeAt(0) !== d.charCodeAt(0)) return Infinity;
+    if (!slotOk && !hasRepeatedCharCollapse(q, d)) return Infinity;
+    const dist = boundedDamerauLevenshtein(q, d, 1);
+    if (dist !== 1) return Infinity;
+    if (hasToneConflictSig(qToneSig, dTok.exact)) return Infinity;
+    return 1;
+  }
+
+  if (maxLen <= 6) {
+    if (isAdjacentTransposition(q, d)) {
+      if (hasToneConflictSig(qToneSig, dTok.exact) && boundedDamerauLevenshtein(qTok.exact, dTok.exact, 1) > 1) {
+        return Infinity;
+      }
+      return 1;
+    }
+    if (lenDiff === 1) {
+      if (!slotOk && !hasRepeatedCharCollapse(q, d) && !(maxLen === 6 && q.charCodeAt(0) === d.charCodeAt(0) && q.charCodeAt(1) === d.charCodeAt(1))) {
+        return Infinity;
+      }
+      const dist = boundedDamerauLevenshtein(q, d, 1);
+      if (dist !== 1) return Infinity;
+      if (hasToneConflictSig(qToneSig, dTok.exact) && boundedDamerauLevenshtein(qTok.exact, dTok.exact, 1) > 1) {
+        return Infinity;
+      }
+      return 1;
+    }
+    // Same-length substitution for 4..6 char tokens: require slot-adjacent context match
+    if (!slotOk) return Infinity;
+    const dist = boundedDamerauLevenshtein(q, d, 1);
+    if (dist !== 1) return Infinity;
+    if (hasToneConflictSig(qToneSig, dTok.exact) && boundedDamerauLevenshtein(qTok.exact, dTok.exact, 1) > 1) {
+      return Infinity;
+    }
+    return 1;
+  }
+
+  const dist1 = boundedDamerauLevenshtein(q, d, 1);
+  if (dist1 <= 1) {
+    if (hasToneConflictSig(qToneSig, dTok.exact) && boundedDamerauLevenshtein(qTok.exact, dTok.exact, 1) > 1) {
+      return Infinity;
+    }
+    return dist1;
+  }
+  if (minLen >= 7 && q.charCodeAt(0) === d.charCodeAt(0) && (slotOk || maxLen >= 8)) {
+    const dist2 = boundedDamerauLevenshtein(q, d, MAX_EDIT_DIST_LONG);
+    if (dist2 <= MAX_EDIT_DIST_LONG && !hasToneConflictSig(qToneSig, dTok.exact)) return dist2;
+  }
+  return Infinity;
+}
+
+function canonicalizeNumberString(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(s)) {
+    return s.replace(/[.,]/g, '').replace(/^0+(?=\d)/, '');
+  }
+  if (/^\d+[.,]\d+$/.test(s)) {
+    const norm = s.replace(',', '.').replace(/^0+(?=\d)/, '');
+    return norm.includes('.') ? norm.replace(/\.?0+$/, '') : norm;
+  }
+  if (/^\d+$/.test(s)) {
+    return s.replace(/^0+(?=\d)/, '');
+  }
+  return null;
+}
+
+const NUM_UNIT_SUFFIX_RE = '(?:%|‰|đ|vnđ|vnd|usd|\\$|k|nghìn|nghin|ngàn|ngan|triệu|trieu|tr|tỷ|ty|mm|cm|km|kg|gb|mb|kb|tb|mbps|ms|hz|ghz|mhz|ml|kw|[hlpw])';
+const EXTRACT_NUM_RE = new RegExp(`(?<![\\p{L}\\p{N}])(\\d+(?:[.,]\\d+)*)(?![.,]\\d)(\\s*${NUM_UNIT_SUFFIX_RE})?(?![\\p{L}\\p{N}])`, 'giu');
+
+function extractCandidateNumbers(text, eventDateMs = null, tzHours = 0) {
+  const nums = new Set();
+  const s = String(text ?? '');
+  for (const m of s.matchAll(EXTRACT_NUM_RE)) {
+    const canon = canonicalizeNumberString(m[1]);
+    if (!canon) continue;
+    nums.add(canon);
+    const unit = m[2] ? fold(m[2].trim()) : '';
+    const val = Number(canon);
+    if (unit && Number.isFinite(val)) {
+      if (unit === 'k' || unit === 'nghin' || unit === 'ngan') nums.add(String(Math.round(val * 1000)));
+      else if (unit === 'trieu' || unit === 'tr') nums.add(String(Math.round(val * 1_000_000)));
+      else if (unit === 'ty') nums.add(String(Math.round(val * 1_000_000_000)));
+    }
+  }
+  const words = fold(s).match(/[\p{L}]+/gu) || [];
+  for (const w of words) {
+    if (SMALL_NUMBER_WORDS[w] !== undefined) nums.add(SMALL_NUMBER_WORDS[w]);
+  }
+  let anchorYear = null;
+  if (eventDateMs) {
+    const dateStr = ymd(eventDateMs, tzHours);
+    if (dateStr) {
+      const [yr, mo, dy] = dateStr.split('-');
+      if (yr) { nums.add(yr); anchorYear = Number(yr); }
+      if (mo) nums.add(String(Number(mo)));
+      if (dy) nums.add(String(Number(dy)));
+    }
+  }
+  if (!anchorYear) {
+    const hdr = /^\s*\[(\d{4})-\d{2}-\d{2}\]/.exec(s);
+    if (hdr) anchorYear = Number(hdr[1]);
+  }
+  if (anchorYear && Number.isInteger(anchorYear)) {
+    if (RELATIVE_PAST_YEAR_RE.test(s)) nums.add(String(anchorYear - 1));
+    if (RELATIVE_NEXT_YEAR_RE.test(s)) nums.add(String(anchorYear + 1));
+    for (const rm of s.matchAll(RELATIVE_YEARS_AGO_RE)) {
+      const rawN = fold(rm[1]);
+      const delta = /^\d+$/.test(rawN) ? Number(rawN) : Number(SMALL_NUMBER_WORDS[rawN] || NaN);
+      if (Number.isInteger(delta) && delta >= 1 && delta <= 50) {
+        nums.add(String(anchorYear - delta));
+      }
+    }
+  }
+  return nums;
+}
+
+function extractQueryNumericConstraints(query, { timeWords, hypotheticalDateTokens, identifiers, winMatched } = {}) {
+  let cleaned = String(query ?? '');
+  if (!/\d/.test(cleaned)) return [];
+  cleaned = cleaned.replace(/\b24\/7\b/g, ' ');
+  if (Array.isArray(identifiers) && identifiers.length) {
+    for (const id of identifiers) {
+      cleaned = cleaned.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(id)}(?![\\p{L}\\p{N}])`, 'giu'), ' ');
+    }
+  }
+  if (winMatched && winMatched !== 'explicit') {
+    cleaned = cleaned.replace(new RegExp(escapeRegExp(String(winMatched)), 'giu'), ' ');
+  }
+  const isConditional = CONDITIONAL_ELIGIBILITY_RE.test(cleaned);
+  const constraints = [];
+  const seen = new Set();
+  for (const m of cleaned.matchAll(EXTRACT_NUM_RE)) {
+    const rawNum = m[1];
+    const rawUnit = m[2] ? fold(m[2].trim()) : '';
+    const canon = canonicalizeNumberString(rawNum);
+    if (!canon) continue;
+    if (timeWords && (timeWords.has(rawNum) || timeWords.has(canon))) continue;
+    if (hypotheticalDateTokens && (hypotheticalDateTokens.has(rawNum) || hypotheticalDateTokens.has(canon))) continue;
+    const before = cleaned.slice(Math.max(0, m.index - 24), m.index);
+    const after = cleaned.slice(m.index + m[0].length, m.index + m[0].length + 24);
+    const numVal = Number(canon);
+    const hasSpecPrefix = SPEC_NUMBER_PREFIX_RE.test(before);
+    const isClockHourOrMin = (
+      (rawUnit === 'h' && Number.isInteger(numVal) && numVal >= 0 && numVal <= 24)
+      || (!rawUnit && !/[.,]/.test(rawNum) && Number.isInteger(numVal) && numVal >= 0 && numVal <= 59 && (
+        /^\s*(?::\d{2}|giờ|gio|am|pm|rưỡi|ruoi)(?=$|[^\p{L}\p{N}])/iu.test(after)
+        || /(?:^|[^\p{L}\p{N}])(?:lúc|luc|từ|tu|đến|den|trước|truoc|sau|at|from|until|by|before|after)\s*$/iu.test(before)
+        || /(?:giờ|gio|:)\s*$/iu.test(before)
+      ))
+    );
+    const isCalendarDayOrMonth = !rawUnit && !/[.,]/.test(rawNum) && Number.isInteger(numVal) && (
+      (numVal >= 2 && numVal <= 7 && /(?:^|[^\p{L}\p{N}])(?:thứ|thu)\s*$/iu.test(before))
+      || (numVal >= 1 && numVal <= 31 && /(?:^|[^\p{L}\p{N}])(?:ngày|ngay|mùng|mung|mồng|mong)\s*$/iu.test(before))
+      || (numVal >= 1 && numVal <= 12 && /(?:^|[^\p{L}\p{N}])(?:tháng|thang)\s*$/iu.test(before))
+    );
+    if (isClockHourOrMin || isCalendarDayOrMonth) continue;
+    const isFourDigitYear = !rawUnit && !/[.,]/.test(rawNum) && Number.isInteger(numVal) && numVal >= 1900 && numVal <= 2100;
+    if (isConditional && !hasSpecPrefix && !isFourDigitYear) continue;
+    const isPlainSmallInt = Number.isInteger(numVal) && numVal >= 1 && numVal <= 365 && !rawUnit && !/[.,]/.test(rawNum);
+    if (isPlainSmallInt && !hasSpecPrefix && (SCENARIO_COUNTABLE_AFTER_RE.test(after) || (numVal <= 12 && LIST_COUNT_PREFIX_RE.test(before)))) continue;
+
+    const accepted = [canon];
+    if (rawUnit && Number.isFinite(numVal)) {
+      if (rawUnit === 'k' || rawUnit === 'nghin' || rawUnit === 'ngan') accepted.push(String(Math.round(numVal * 1000)));
+      else if (rawUnit === 'trieu' || rawUnit === 'tr') accepted.push(String(Math.round(numVal * 1_000_000)));
+      else if (rawUnit === 'ty') accepted.push(String(Math.round(numVal * 1_000_000_000)));
+    }
+    const key = accepted.join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    constraints.push({
+      accepted,
+      strict: Boolean(hasSpecPrefix || rawUnit || /[.,]/.test(rawNum)),
+      isYear: isFourDigitYear,
+    });
+  }
+  return constraints;
+}
+
+function stripTrailingViQuestionParticle(text) {
+  let s = String(text ?? '').trim();
+  s = s.replace(VI_EPISTEMIC_HEDGE_RE, ' ');
+  s = s.replace(VI_TAG_Q_RE, ' ');
+  s = s.replace(VI_OR_NOT_RE, ' ');
+  s = s.replace(VI_CO_KHONG_RE, '$1');
+  s = s.replace(VI_DA_CHUA_RE, '$1');
+  s = s.replace(VI_END_Q_RE, ' ');
+  s = s.replace(VI_TRAIL_POLITE_Q_RE, ' ');
+  s = s.replace(/\bor\s+not\b/gi, ' ');
+  return s.trim();
+}
+
+function detectQueryPolarity(query) {
+  const raw = String(query ?? '').normalize('NFC').trim();
+  if (!raw) return 'neutral';
+  const cleaned = stripTrailingViQuestionParticle(raw).replace(VI_NON_NEGATION_COMPOUNDS_RE, ' ');
+  const accented = hasDiacritics(cleaned);
+
+  if (EN_DOUBLE_NEG_ALLOW_RE.test(cleaned)
+    || (accented ? VI_DOUBLE_NEG_ALLOW_ACCENTED_RE.test(cleaned) : VI_DOUBLE_NEG_ALLOW_UNACCENTED_RE.test(cleaned))) {
+    return 'positive_permission';
+  }
+  if (EN_NEGATION_RE.test(cleaned)
+    || (accented ? VI_NEGATION_ACCENTED_RE.test(cleaned) : VI_NEGATION_UNACCENTED_RE.test(cleaned))) {
+    return 'negative';
+  }
+  if (!NEUTRAL_YES_NO_START_RE.test(raw)) {
+    if (EN_PERMISSION_RE.test(cleaned)
+      || (accented ? VI_PERMISSION_ACCENTED_RE.test(cleaned) : VI_PERMISSION_UNACCENTED_RE.test(cleaned))) {
+      return 'positive_permission';
+    }
+  }
+  return 'neutral';
+}
+
+function detectTextPolarity(text) {
+  const raw = String(text ?? '').normalize('NFC').replace(VI_NON_NEGATION_COMPOUNDS_RE, ' ');
+  const accented = hasDiacritics(raw);
+  const hasProhibition = EN_PROHIBITION_RE.test(raw)
+    || (accented ? VI_PROHIBITION_ACCENTED_RE.test(raw) : VI_PROHIBITION_UNACCENTED_RE.test(raw));
+  const hasNegation = hasProhibition
+    || EN_NEGATION_RE.test(raw)
+    || EN_CAND_IMPLICIT_NEG_RE.test(raw)
+    || (accented ? VI_NEGATION_ACCENTED_RE.test(raw) : VI_NEGATION_UNACCENTED_RE.test(raw));
+  const hasPermission = !hasProhibition && (
+    EN_PERMISSION_RE.test(raw)
+    || (accented ? VI_PERMISSION_ACCENTED_RE.test(raw) : VI_PERMISSION_UNACCENTED_RE.test(raw))
+  );
+  return { hasNegation, hasProhibition, hasPermission };
+}
+
+function detectCandidatePolarity(text, queryFoldedSet) {
+  const s = String(text ?? '');
+  const sents = s.split(/(?<=[.!?。\n])\s+/).map((x) => x.trim()).filter(Boolean);
+  if (sents.length <= 1 || !queryFoldedSet || !queryFoldedSet.size) return detectTextPolarity(s);
+  let bestHit = 0;
+  const scored = sents.map((sent) => {
+    const toks = tokenize(sent);
+    const seen = new Set();
+    let hit = 0;
+    for (const t of toks) {
+      if (!seen.has(t.folded) && queryFoldedSet.has(t.folded)) {
+        seen.add(t.folded);
+        hit += 1;
+      }
+    }
+    if (hit > bestHit) bestHit = hit;
+    return { sent, hit };
+  });
+  if (bestHit === 0) return detectTextPolarity(s);
+  const relevant = scored.filter((x) => x.hit >= Math.max(1, bestHit - 1)).map((x) => x.sent);
+  let hasNegation = false;
+  let hasProhibition = false;
+  let hasPermission = false;
+  for (const sent of relevant) {
+    const p = detectTextPolarity(sent);
+    if (p.hasNegation) hasNegation = true;
+    if (p.hasProhibition) hasProhibition = true;
+    if (p.hasPermission) hasPermission = true;
+  }
+  return { hasNegation, hasProhibition, hasPermission };
+}
+
+function matchesProperSpanInCandidate(span, candDocFoldedSeq, candDocFoldedSet, termDf = null) {
+  const allParts = span.split(' ').filter(Boolean);
+  if (!allParts.length) return true;
+  const stripped = allParts.filter((p) => !ENTITY_GENERIC_SUFFIXES.has(p));
+  const coreParts = stripped.length ? stripped : allParts;
+  if (coreParts.length <= 3) {
+    return coreParts.every((p) => candDocFoldedSet.has(p));
+  }
+  if (candDocFoldedSeq.includes(` ${coreParts.join(' ')} `)) return true;
+  let matched = 0;
+  let hasOovMissing = false;
+  for (const p of coreParts) {
+    if (candDocFoldedSet.has(p)) matched += 1;
+    else if (!termDf || (termDf.get(p) || 0) === 0) hasOovMissing = true;
+  }
+  if (matched === coreParts.length) return true;
+  return !hasOovMissing && candDocFoldedSet.has(coreParts[coreParts.length - 1]) && matched / coreParts.length >= 0.75;
+}
+
+function rawWordTokens(text) {
+  const raw = String(text ?? '').toLowerCase().normalize('NFC');
+  const out = [];
+  for (const m of raw.matchAll(/[\p{L}\p{N}]+|[^\s\p{L}\p{N}]+/gu)) {
+    const tok = m[0];
+    if (/^[\p{L}\p{N}]+$/u.test(tok)) {
+      out.push({ exact: tok, folded: fold(tok), isBreak: false });
+    } else if (/[.!?;,:\n()]/.test(tok)) {
+      out.push({ exact: tok, folded: '', isBreak: true });
+    }
+  }
+  return out;
+}
+
+function isStopRawToken(tok, accented) {
+  if (!tok || tok.isBreak) return true;
+  if (accented) return VI_STOPWORDS_EXACT.has(tok.exact);
+  return VI_STOPWORDS_EXACT.has(tok.exact) || VI_STOPWORDS.has(tok.folded);
+}
+
+function isEnglishVerbOrAdverbForm(folded) {
+  return folded.length >= 5 && (folded.endsWith('ing') || folded.endsWith('ed') || folded.endsWith('ly'));
+}
+
+function hasCandidateCompoundConflict({
+  rawQueryToks,
+  queryAccented,
+  queryFoldedSet,
+  unmatchedTerms,
+  candRawToks,
+  candDocFoldedSet,
+  candFuzzyHits,
+  properSpanTokens,
+  termDf,
+  visibleTermPresent = null,
+  requireOov = true,
+}) {
+  if (!unmatchedTerms.size || !candRawToks.length) return false;
+  const candAccented = candRawToks.some((t) => !t.isBreak && t.exact !== t.folded);
+  const isVietnamese = queryAccented || candAccented;
+  const isMatchedInCand = (w) => candDocFoldedSet.has(w) || Boolean(candFuzzyHits && candFuzzyHits.has(w));
+  const resolvedInCand = (w) => (candFuzzyHits && candFuzzyHits.has(w) ? candFuzzyHits.get(w).target : w);
+
+  const isTemporalTok = (tok, accented) => {
+    if (TEMPORAL_MODIFIER_EXACT.has(tok.exact)) return true;
+    if (!accented && TEMPORAL_MODIFIER_UNACCENTED.has(tok.folded)) return true;
+    return false;
+  };
+
+  const isNonModifierToken = (tok, accented, isQuerySide) => {
+    if (!tok || tok.isBreak) return true;
+    if (/\d/.test(tok.folded) || NUMBER_WORD_SET.has(tok.folded)) return true;
+    if (tok.folded.length < 2) return true;
+    if (isStopRawToken(tok, accented)) return true;
+    if (COMPOUND_NON_MODIFIER_EXACT.has(tok.exact)) return true;
+    if (!accented && COMPOUND_NON_MODIFIER_UNACCENTED.has(tok.folded)) return true;
+    if (isTemporalTok(tok, accented)) return true;
+    if (isQuerySide) {
+      if (ENTITY_CONTAINER_WORDS.has(tok.folded)) return true;
+      if (QUESTION_FILLER_TOKENS.has(tok.folded) || DIMENSION_QUESTION_TOKENS.has(tok.folded)) return true;
+      if (GENERIC_ATTRIBUTE_VERBS.has(tok.folded)) return true;
+    }
+    if (!isVietnamese && isEnglishVerbOrAdverbForm(tok.folded)) return true;
+    return false;
+  };
+
+  const isValidHead = (tok) => {
+    if (!tok || tok.isBreak) return false;
+    if (/\d/.test(tok.folded) || NUMBER_WORD_SET.has(tok.folded)) return false;
+    if (isStopRawToken(tok, queryAccented)) return false;
+    if (COMPOUND_NON_MODIFIER_EXACT.has(tok.exact)) return false;
+    if (!queryAccented && COMPOUND_NON_MODIFIER_UNACCENTED.has(tok.folded)) return false;
+    if (isTemporalTok(tok, queryAccented)) return false;
+    if (properSpanTokens && properSpanTokens.has(tok.folded)) return false;
+    return isMatchedInCand(tok.folded);
+  };
+
+  const isConflictingNeighbor = (tok) => {
+    if (isNonModifierToken(tok, candAccented, false)) return false;
+    if (queryFoldedSet.has(tok.folded)) return false;
+    return true;
+  };
+
+  const isWhTargetSlot = (idx) => {
+    const prev = idx > 0 ? rawQueryToks[idx - 1] : null;
+    if (prev && !prev.isBreak && (prev.folded === 'which' || prev.folded === 'what')) return true;
+    const next1 = idx + 1 < rawQueryToks.length ? rawQueryToks[idx + 1] : null;
+    const next2 = idx + 2 < rawQueryToks.length ? rawQueryToks[idx + 2] : null;
+    const isViWh = (t) => t && !t.isBreak && (t.exact === 'nào' || t.exact === 'gì' || (!queryAccented && (t.folded === 'nao' || t.folded === 'gi')));
+    if (isViWh(next1)) {
+      return !prev || prev.isBreak || isStopRawToken(prev, queryAccented) || COMPOUND_NON_MODIFIER_EXACT.has(prev.exact);
+    }
+    if (isViWh(next2) && next1 && !next1.isBreak && unmatchedTerms.has(next1.folded)) {
+      return !prev || prev.isBreak || isStopRawToken(prev, queryAccented) || COMPOUND_NON_MODIFIER_EXACT.has(prev.exact);
+    }
+    return false;
+  };
+
+  for (let i = 0; i < rawQueryToks.length; i += 1) {
+    const cur = rawQueryToks[i];
+    if (cur.isBreak || !unmatchedTerms.has(cur.folded)) continue;
+    if (isNonModifierToken(cur, queryAccented, true)) continue;
+    if (isWhTargetSlot(i)) continue;
+    if (requireOov) {
+      if (isVietnamese) {
+        if (visibleTermPresent && visibleTermPresent(cur)) continue;
+      } else if (termDf && (termDf.get(cur.folded) || 0) > 0) {
+        continue;
+      }
+    }
+
+    if (isVietnamese) {
+      let left = i > 0 ? rawQueryToks[i - 1] : null;
+      if (left && !left.isBreak && left.folded.length === 1 && !isMatchedInCand(left.folded) && !isStopRawToken(left, queryAccented) && i > 1) {
+        left = rawQueryToks[i - 2];
+      }
+      if (isValidHead(left)) {
+        const mTarget = resolvedInCand(left.folded);
+        let sawConflict = false;
+        let sawExactPair = false;
+        for (let j = 0; j < candRawToks.length; j += 1) {
+          if (candRawToks[j].isBreak || candRawToks[j].folded !== mTarget) continue;
+          const rn = j + 1 < candRawToks.length ? candRawToks[j + 1] : null;
+          if (rn && !rn.isBreak && rn.folded === cur.folded && (!queryAccented || cur.exact === cur.folded || !candAccented || rn.exact === cur.exact)) {
+            sawExactPair = true;
+            break;
+          }
+          if (isConflictingNeighbor(rn)) sawConflict = true;
+        }
+        if (sawConflict && !sawExactPair) return true;
+      }
+    } else {
+      const right = i + 1 < rawQueryToks.length ? rawQueryToks[i + 1] : null;
+      if (isValidHead(right)) {
+        const mTarget = resolvedInCand(right.folded);
+        let sawConflict = false;
+        let sawExactPair = false;
+        for (let j = 0; j < candRawToks.length; j += 1) {
+          if (candRawToks[j].isBreak || candRawToks[j].folded !== mTarget) continue;
+          const ln = j > 0 ? candRawToks[j - 1] : null;
+          if (ln && !ln.isBreak && ln.folded === cur.folded) {
+            sawExactPair = true;
+            break;
+          }
+          if (isConflictingNeighbor(ln)) sawConflict = true;
+        }
+        if (sawConflict && !sawExactPair) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Extracts specific identifiers/reference numbers in the question (e.g. HD-2026-MP01, ND-70, INV-8842), excluding calendar dates. */
 export function extractIdentifiers(query) {
   const s = String(query ?? '');
@@ -442,7 +1238,8 @@ function extractProperSpans(query) {
   const flush = () => {
     if (!cur.length) return;
     const filtered = cur.filter((w) => !CAPITALIZED_IGNORE.has(fold(w)));
-    if (filtered.length >= 2 || (filtered.length === 1 && filtered[0].length >= 4 && !spanStartedAtStart)) {
+    const firstWordSurvived = filtered.length > 0 && filtered[0] === cur[0];
+    if (filtered.length >= 2 || (filtered.length === 1 && filtered[0].length >= 4 && !(spanStartedAtStart && firstWordSurvived))) {
       spans.push(filtered.map((w) => fold(w)).join(' '));
     }
     cur = [];
@@ -505,9 +1302,11 @@ export function rerankWithMMR(candidates, { lambda = MMR_DEFAULT_LAMBDA, limit =
     item: c,
     idx,
     norm: (c.score || 0) / maxScore,
+    sourceId: c.r?.source_id ?? c.sourceId ?? null,
     tokens: tokenSetOf(c.text ?? c.r?.text ?? ''),
   }));
   const selected = [];
+  const selectedSourceCounts = new Map();
   const remaining = [...items];
   while (remaining.length && selected.length < limit) {
     let bestIdx = 0;
@@ -519,13 +1318,19 @@ export function rerankWithMMR(candidates, { lambda = MMR_DEFAULT_LAMBDA, limit =
         const sim = jaccardSim(cand.tokens, s.tokens);
         if (sim > maxSim) maxSim = sim;
       }
-      const mmr = selected.length === 0 ? cand.norm : (lambda * cand.norm - (1 - lambda) * maxSim);
+      const sameSrcCount = cand.sourceId ? (selectedSourceCounts.get(cand.sourceId) || 0) : 0;
+      const srcPenalty = sameSrcCount > 0 ? Math.min(0.28, 0.14 * sameSrcCount) : 0;
+      const mmr = selected.length === 0 ? cand.norm : (lambda * cand.norm - (1 - lambda) * maxSim - srcPenalty);
       if (mmr > bestVal || (mmr === bestVal && cand.idx < remaining[bestIdx].idx)) {
         bestVal = mmr;
         bestIdx = i;
       }
     }
-    selected.push(remaining.splice(bestIdx, 1)[0]);
+    const chosen = remaining.splice(bestIdx, 1)[0];
+    if (chosen.sourceId) {
+      selectedSourceCounts.set(chosen.sourceId, (selectedSourceCounts.get(chosen.sourceId) || 0) + 1);
+    }
+    selected.push(chosen);
   }
   return selected.map((s) => s.item);
 }
@@ -1102,6 +1907,8 @@ export const recallMethods = {
     const lexical = new Map();
     const exactHit = new Map();
     const termDf = new Map();
+    const termExactDf = new Map();
+    const termStemDf = new Map();
     const termIdf = new Map();
     const rStmts = getRecallStmts(this.db);
     const scopeMeta = this.scopeMetaCache(scopeId);
@@ -1141,14 +1948,40 @@ export const recallMethods = {
         const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
         termDf.set(term.folded, df);
         termIdf.set(term.folded, idf);
+        const exactRecIds = rows.length ? new Set() : null;
         for (const r of rows) {
+          exactRecIds.add(r.record_id);
           const s = idf * ((r.tf * (k1 + 1)) / (r.tf + k1 * (1 - b + (b * r.dl) / avgdl)));
           lexicalRaw.set(r.record_id, (lexicalRaw.get(r.record_id) || 0) + s);
         }
         if (term.exact !== term.folded) {
           const eRows = getPostings(this.ik(`e:${term.exact}`));
+          termExactDf.set(term.exact, eRows.length);
           for (const r of eRows) {
             exactHit.set(r.record_id, (exactHit.get(r.record_id) || 0) + 1);
+          }
+        } else if (term.folded.length >= 4 && /^[a-z]+$/.test(term.folded)) {
+          const stem = enStem(term.folded);
+          if (stem && stem.length >= 3) {
+            const sRows = getPostings(this.ik(`s:${stem}`));
+            const fStemRows = stem !== term.folded ? getPostings(this.ik(`f:${stem}`)) : [];
+            const combinedDf = df + sRows.length + fStemRows.length;
+            if (combinedDf > df) {
+              termStemDf.set(term.folded, Math.min(N, combinedDf));
+              const stemIdf = Math.log(1 + (N - Math.min(N, combinedDf) + 0.5) / (Math.min(N, combinedDf) + 0.5));
+              if (df === 0) termIdf.set(term.folded, stemIdf);
+              const stemSeen = exactRecIds ? new Set(exactRecIds) : new Set();
+              const addStemRows = (list) => {
+                for (const r of list) {
+                  if (stemSeen.has(r.record_id)) continue;
+                  stemSeen.add(r.record_id);
+                  const s = 0.72 * stemIdf * ((r.tf * (k1 + 1)) / (r.tf + k1 * (1 - b + (b * r.dl) / avgdl)));
+                  lexicalRaw.set(r.record_id, (lexicalRaw.get(r.record_id) || 0) + s);
+                }
+              };
+              if (fStemRows.length) addStemRows(fStemRows);
+              if (sRows.length) addStemRows(sRows);
+            }
           }
         }
       }
@@ -1258,6 +2091,7 @@ export const recallMethods = {
     const _tEntity = Date.now();
     // ---- entity branch: exact match on folded names, newest list first with a budget cap ----
     const entity = new Map();
+    const matchedEntityTokens = new Set();
     const entStmt = rStmts.entStmt;
     const eCache = this.entityPostingCache(scopeId);
     for (const gram of ngrams(query, 3)) {
@@ -1270,6 +2104,7 @@ export const recallMethods = {
         eCache.set(cKey, rows);
       }
       if (!rows.length) continue;
+      for (const w of gram.split(' ')) if (w) matchedEntityTokens.add(w);
       const w = entityCountWeight(rows.length) * Math.min(1, gram.split(' ').length / 2 + 0.5);
       for (const r of rows) entity.set(r.record_id, Math.min(1, (entity.get(r.record_id) || 0) + w));
     }
@@ -1337,7 +2172,7 @@ export const recallMethods = {
     lexTopIds.forEach(([id], idx) => lexicalRank.set(id, idx));
 
     const w = e5Mode && !degraded
-      ? { lexical: 0.48, semantic: 0.28, entity: 0.15, temporal: 0.09 }
+      ? { lexical: 0.44, semantic: 0.34, entity: 0.14, temporal: 0.08 }
       : hashingMode
         ? { lexical: 0.62, semantic: 0.18, entity: 0.10, temporal: 0.10 }
         : { ...WEIGHTS };
@@ -1385,6 +2220,7 @@ export const recallMethods = {
     const meta = new Map(scored.map((x) => [x.id, x]));
 
     const queryIdentifiers = extractIdentifiers(query);
+    const properSpans = extractProperSpans(query);
     const rerankTarget = Math.max(limit * 4, 48);
     const phase2Order = [];
     const phase2Seen = new Set();
@@ -1396,8 +2232,9 @@ export const recallMethods = {
     };
     for (const x of scored.slice(0, rerankTarget)) pushPhase2(x.id);
     for (const [id] of lexTopIds.slice(0, 24)) pushPhase2(id);
+    const semPhase2Cap = e5Mode ? 36 : 24;
     for (const [id] of semanticRank.entries()) {
-      if (semanticRank.get(id) < 24) pushPhase2(id);
+      if (semanticRank.get(id) < semPhase2Cap) pushPhase2(id);
     }
     if (graph.size) {
       for (const [id] of [...graph.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 12)) {
@@ -1417,7 +2254,15 @@ export const recallMethods = {
       }
     }
     const defaultOovIdf = N > 0 ? Math.log(1 + (N + 0.5) / 0.5) : 1;
-    const knownQFolded = uniqueQFolded.filter((w) => (termDf.get(w) || 0) > 0);
+    const qStemMap = new Map();
+    for (const t of terms) {
+      if (t.exact === t.folded && t.folded.length >= 4 && /^[a-z]+$/.test(t.folded) && !qStemMap.has(t.folded)) {
+        const st = enStem(t.folded);
+        if (st && st.length >= 3) qStemMap.set(t.folded, st);
+      }
+    }
+    const effTermDf = (w) => Math.max(termDf.get(w) || 0, termStemDf.get(w) || 0);
+    const knownQFolded = uniqueQFolded.filter((w) => effTermDf(w) > 0);
     const totalQIdf = uniqueQFolded.reduce((sum, w) => sum + (termIdf.get(w) ?? defaultOovIdf), 0) || 1;
     const knownQIdf = knownQFolded.reduce((sum, w) => sum + (termIdf.get(w) ?? 1), 0) || 1;
     const nonDateQFolded = uniqueQFolded.filter((w) => !((termDf.get(w) || 0) === 0 && hypotheticalDateTokens.has(w)));
@@ -1457,18 +2302,39 @@ export const recallMethods = {
         let maxMatchedIdf = 0;
         let hasRareHit = false;
         const rareDfCap = Math.max(2, Math.floor(N * 0.10));
+        let docStems = null;
+        const hasDocStem = (wq) => {
+          const st = qStemMap.get(wq);
+          if (!st) return false;
+          if (docStems === null) {
+            docStems = new Set();
+            for (const dt of docToks) {
+              if (dt.exact === dt.folded && dt.folded.length >= 4 && /^[a-z]+$/.test(dt.folded)) {
+                docStems.add(enStem(dt.folded));
+              }
+            }
+          }
+          return docStems.has(st);
+        };
         for (const wq of uniqueQFolded) {
           if (docFolded.has(wq)) {
             covHits += 1;
             const idf = termIdf.get(wq) ?? 1;
             matchedIdf += idf;
             if (idf > maxMatchedIdf) maxMatchedIdf = idf;
-            const df = termDf.get(wq) || 0;
+            const df = effTermDf(wq);
+            if (df > 0 && df <= rareDfCap) hasRareHit = true;
+          } else if (hasDocStem(wq)) {
+            covHits += 0.85;
+            const idf = (termIdf.get(wq) ?? 1) * 0.82;
+            matchedIdf += idf;
+            if (idf > maxMatchedIdf) maxMatchedIdf = idf;
+            const df = effTermDf(wq);
             if (df > 0 && df <= rareDfCap) hasRareHit = true;
           }
         }
-        const cov = uniqueQFolded.length ? covHits / uniqueQFolded.length : 0;
-        const idfCov = matchedIdf / totalQIdf;
+        const cov = uniqueQFolded.length ? Math.min(1, covHits / uniqueQFolded.length) : 0;
+        const idfCov = Math.min(1, matchedIdf / totalQIdf);
 
         let knownHits = 0;
         let knownMatchedIdf = 0;
@@ -1476,6 +2342,9 @@ export const recallMethods = {
           if (docFolded.has(wq)) {
             knownHits += 1;
             knownMatchedIdf += termIdf.get(wq) ?? 1;
+          } else if (hasDocStem(wq)) {
+            knownHits += 1;
+            knownMatchedIdf += (termIdf.get(wq) ?? 1) * 0.82;
           }
         }
         const knownCov = knownQFolded.length ? knownHits / knownQFolded.length : 0;
@@ -1502,27 +2371,36 @@ export const recallMethods = {
         const kind = r.source_kind || 'note';
         const decay = temporalDecayMultiplier({ kind, eventDate: r.event_date, createdAt: r.created_at }, now, Boolean(win));
 
-        let refined = m.score;
+        let baseRefined = m.score;
         if (accentedTerms > 0) {
           // Prefer clear exact-diacritic matches (hasAccentExactTerm) and lightly penalize folded matches with wrong diacritics
-          refined += accExact.ratio > 0 ? 0.14 * accExact.ratio : -0.04;
-          if (accExact.mismatchRatio > 0) refined -= 0.16 * accExact.mismatchRatio;
+          baseRefined += accExact.ratio > 0 ? 0.14 * accExact.ratio : -0.04;
+          if (accExact.mismatchRatio > 0) baseRefined -= 0.16 * accExact.mismatchRatio;
         }
-        refined += (hashingMode ? 0.05 : 0.10) * bigram;
+        baseRefined += (hashingMode ? 0.05 : 0.10) * bigram;
         if (queryIdentifiers.length) {
           const lowerText = r.text.toLowerCase();
-          const idHits = queryIdentifiers.filter((id) => lowerText.includes(id)).length;
-          if (idHits > 0) refined += 0.08 * (idHits / queryIdentifiers.length);
+          const idHits = queryIdentifiers.filter((id) => hasBoundedMatch(lowerText, id)).length;
+          if (idHits > 0) baseRefined += 0.08 * (idHits / queryIdentifiers.length);
         }
-        refined = refined * (hashingMode ? (0.55 + 0.45 * idfCov) : (0.62 + 0.38 * (0.5 * cov + 0.5 * idfCov)));
+        let refined = baseRefined * (hashingMode ? (0.55 + 0.45 * idfCov) : (0.62 + 0.38 * (0.5 * cov + 0.5 * idfCov)));
         refined = round(Math.max(0.000001, refined * decay));
         candidates.push({
           r,
           arms: m.arms,
           score: refined,
+          baseRefined,
+          decay,
           rawSem: m.rawSem,
+          covHits,
           cov,
           idfCov,
+          matchedIdf,
+          effCovHits: covHits,
+          effCov: cov,
+          effIdfCov: idfCov,
+          effBigram: bigram,
+          fuzzyHits: null,
           knownHits,
           knownCov,
           knownIdfCov,
@@ -1535,6 +2413,187 @@ export const recallMethods = {
       }
     }
     candidates.sort((a, b) => b.score - a.score || b.r.trust_level - a.r.trust_level || b.r.created_at - a.r.created_at || (a.r.id < b.r.id ? -1 : 1));
+
+    // Lazy per-candidate token metadata (computed ONLY for <=24 fuzzy / <=10 gate candidates to prevent V8 heap churn)
+    const _candMetaCache = new WeakMap();
+    const getCandMeta = (c) => {
+      let m = _candMetaCache.get(c);
+      if (m) return m;
+      const docToks = tokenize(c.r.text);
+      const docExact = new Set();
+      const docFolded = new Set();
+      let docAccented = false;
+      const foldedArr = new Array(docToks.length);
+      for (let i = 0; i < docToks.length; i += 1) {
+        const dt = docToks[i];
+        docExact.add(dt.exact);
+        docFolded.add(dt.folded);
+        foldedArr[i] = dt.folded;
+        if (!docAccented && dt.exact !== dt.folded) docAccented = true;
+      }
+      m = { docToks, docExact, docFolded, docAccented, docFoldedSeq: ` ${foldedArr.join(' ')} ` };
+      _candMetaCache.set(c, m);
+      return m;
+    };
+
+    // ---- Bounded OOV-only typo / transposition rescue over decrypted top-K candidates (BR-evidence-gate-001) ----
+    const rescuedQueryTerms = new Map();
+    const ambiguousFuzzyTerms = new Set();
+    if (candidates.length && uniqueQFolded.length && !candidates.slice(0, 3).some((c) => c.cov >= 1)) {
+      const blockedFuzzy = new Set();
+      for (const sp of properSpans) {
+        for (const w of sp.split(' ')) if (w) blockedFuzzy.add(w);
+      }
+      for (const id of queryIdentifiers) {
+        for (const w of fold(id).match(/[\p{L}\p{N}]+/gu) || []) blockedFuzzy.add(w);
+      }
+      const uniqueQToks = [];
+      {
+        const seenQ = new Set();
+        for (let qi = 0; qi < terms.length; qi += 1) {
+          const t = terms[qi];
+          if (seenQ.has(t.folded)) continue;
+          seenQ.add(t.folded);
+          if (blockedFuzzy.has(t.folded) || /\d/.test(t.folded) || t.folded.length < 3) continue;
+          const df = effTermDf(t.folded);
+          // Strictly OOV only (or invisible private-only df<=2 when !deviceLocal): never rewrite valid in-vocab words!
+          if (df > 0) {
+            if (deviceLocal || df > 2) continue;
+            if (candidates.slice(0, 10).some((c) => getCandMeta(c).docFolded.has(t.folded))) continue;
+          }
+          const prevQ = qi > 0 ? terms[qi - 1].folded : null;
+          const nextQ = qi + 1 < terms.length ? terms[qi + 1].folded : null;
+          uniqueQToks.push({ tok: t, toneSig: toneSignature(t.exact), prevQ, nextQ });
+          if (uniqueQToks.length >= MAX_FUZZY_QUERY_TERMS) break;
+        }
+      }
+      if (uniqueQToks.length) {
+        const fuzzyPool = candidates.slice(0, MAX_FUZZY_CANDIDATES);
+        const isCorroborated = (c) => c.covHits >= 1 || c.arms.entity > 0 || (e5Mode && c.rawSem >= 0.86);
+        const corroboratedPool = fuzzyPool.filter(isCorroborated);
+
+        if (corroboratedPool.length) {
+          const candUniqueDocToks = new WeakMap();
+          const getUniqueDocToks = (c) => {
+            let list = candUniqueDocToks.get(c);
+            if (list) return list;
+            const byFolded = new Map();
+            for (const dt of getCandMeta(c).docToks) {
+              if (dt.folded.length < 3 || /\d/.test(dt.folded)) continue;
+              if (!byFolded.has(dt.folded)) byFolded.set(dt.folded, dt);
+            }
+            list = [...byFolded.values()];
+            candUniqueDocToks.set(c, list);
+            return list;
+          };
+
+          for (const { tok: qTok, toneSig: qToneSig, prevQ, nextQ } of uniqueQToks) {
+            let maxExactHitsWithQ = -1;
+            for (const c of corroboratedPool) {
+              if (getCandMeta(c).docFolded.has(qTok.folded) && c.covHits > maxExactHitsWithQ) {
+                maxExactHitsWithQ = c.covHits;
+              }
+            }
+            const matches = [];
+            let globalMinDist = Infinity;
+            let maxExactHitsFuzzy = -1;
+            for (const c of corroboratedPool) {
+              const cm = getCandMeta(c);
+              if (cm.docFolded.has(qTok.folded)) continue;
+              let bestDist = Infinity;
+              let bestTarget = null;
+              for (const dTok of getUniqueDocToks(c)) {
+                const slotOk = Boolean(
+                  (prevQ && cm.docFoldedSeq.includes(` ${prevQ} ${dTok.folded} `))
+                  || (nextQ && cm.docFoldedSeq.includes(` ${dTok.folded} ${nextQ} `))
+                );
+                const dist = fuzzyTokenDistance(qTok, qToneSig, dTok, slotOk);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  bestTarget = dTok.folded;
+                  if (dist === 1 && slotOk) break;
+                }
+              }
+              if (bestTarget && bestDist < Infinity) {
+                matches.push({ c, target: bestTarget, dist: bestDist });
+                if (bestDist < globalMinDist) globalMinDist = bestDist;
+                if (c.covHits > maxExactHitsFuzzy) maxExactHitsFuzzy = c.covHits;
+              }
+            }
+            if (!matches.length) continue;
+            if (maxExactHitsWithQ >= maxExactHitsFuzzy && maxExactHitsWithQ >= 1) continue;
+
+            const topMatches = matches.filter((x) => x.dist === globalMinDist && x.c.covHits >= Math.max(1, maxExactHitsFuzzy - 1));
+            const distinctTargets = new Set(topMatches.map((x) => x.target));
+            if (distinctTargets.size !== 1) {
+              if (globalMinDist === 1 && maxExactHitsFuzzy >= 2 && (termDf.get(qTok.folded) || 0) === 0 && maxExactHitsWithQ < 1) {
+                const tiedMax = topMatches.filter((x) => x.c.covHits === maxExactHitsFuzzy);
+                const tiedTargets = new Set(tiedMax.map((x) => x.target));
+                if (tiedTargets.size >= 2) {
+                  const slotTargets = new Set();
+                  for (const m of tiedMax) {
+                    const mSeq = getCandMeta(m.c).docFoldedSeq;
+                    if ((prevQ && mSeq.includes(` ${prevQ} ${m.target} `))
+                      || (nextQ && mSeq.includes(` ${m.target} ${nextQ} `))) {
+                      slotTargets.add(m.target);
+                    }
+                  }
+                  if (slotTargets.size >= 2) ambiguousFuzzyTerms.add(qTok.folded);
+                }
+              }
+              continue;
+            }
+            const uniqueTarget = [...distinctTargets][0];
+            rescuedQueryTerms.set(qTok.folded, { target: uniqueTarget, dist: globalMinDist });
+
+            for (const m of matches) {
+              if (m.target !== uniqueTarget) continue;
+              if (!m.c.fuzzyHits) m.c.fuzzyHits = new Map();
+              m.c.fuzzyHits.set(qTok.folded, { target: uniqueTarget, dist: m.dist });
+            }
+          }
+
+          if (rescuedQueryTerms.size > 0) {
+            let anyUpdated = false;
+            for (const c of corroboratedPool) {
+              if (!c.fuzzyHits || !c.fuzzyHits.size) continue;
+              anyUpdated = true;
+              const cm = getCandMeta(c);
+              let addedIdf = 0;
+              for (const [qFold, info] of c.fuzzyHits.entries()) {
+                const idfW = termIdf.get(qFold) ?? defaultOovIdf;
+                const discount = info.dist === 1 ? 0.85 : 0.70;
+                addedIdf += idfW * discount;
+              }
+              c.effCovHits = c.covHits + c.fuzzyHits.size;
+              c.effCov = uniqueQFolded.length ? Math.min(1, c.effCovHits / uniqueQFolded.length) : c.cov;
+              c.effIdfCov = Math.min(1, (c.matchedIdf + addedIdf) / totalQIdf);
+
+              if (terms.length >= 2) {
+                let bHits = 0;
+                const pairs = terms.length - 1;
+                for (let i = 0; i < pairs; i += 1) {
+                  const a = c.fuzzyHits.get(terms[i].folded)?.target ?? terms[i].folded;
+                  const b = c.fuzzyHits.get(terms[i + 1].folded)?.target ?? terms[i + 1].folded;
+                  if (cm.docFoldedSeq.includes(` ${a} ${b} `)) bHits += 1;
+                }
+                c.effBigram = bHits / pairs;
+              }
+              const bigramGain = Math.max(0, c.effBigram - c.bigram);
+              const covGain = Math.max(0, c.effCov - c.cov);
+              const updatedBase = c.baseRefined + (hashingMode ? 0.04 : 0.08) * bigramGain + 0.14 * covGain;
+              const mult = hashingMode
+                ? (0.55 + 0.45 * c.effIdfCov)
+                : (0.62 + 0.38 * (0.5 * c.effCov + 0.5 * c.effIdfCov));
+              c.score = round(Math.max(0.000001, updatedBase * mult * c.decay));
+            }
+            if (anyUpdated) {
+              candidates.sort((a, b) => b.score - a.score || b.r.trust_level - a.r.trust_level || b.r.created_at - a.r.created_at || (a.r.id < b.r.id ? -1 : 1));
+            }
+          }
+        }
+      }
+    }
 
     _timings.decryptMs = Date.now() - _tDecrypt;
     const _tRerank = Date.now();
@@ -1559,10 +2618,19 @@ export const recallMethods = {
       const topTokens = tokenSetOf(topCand.r.text);
       const rerankApplied = rerankRes.telemetry?.outcome === 'applied';
       const topRerank = typeof topCand.rerankScore === 'number' ? topCand.rerankScore : null;
-      const pool = rankedCandidates.slice(0, Math.min(10, rankedCandidates.length)).filter((c) => {
-        if (c.score < topScore * (isRecencyQuery ? 0.50 : 0.72)) return false;
+      const pool = rankedCandidates.slice(0, Math.min(12, rankedCandidates.length)).filter((c) => {
+        const cDate = explicitDateOf(c);
+        const isNewerExplicit = cDate !== null && (topExplicitDate === null || cDate > topExplicitDate + 14 * DAY_MS);
+        const isUpd = isNewerExplicit && UPDATE_DOC_RE.test(fold(c.r.text));
+        const minScoreRatio = isRecencyQuery ? 0.36 : (isUpd ? 0.45 : 0.72);
+        if (c.score < topScore * minScoreRatio) return false;
         if (rerankApplied && topRerank !== null && typeof c.rerankScore === 'number' && topRerank >= 0.25 && c.rerankScore < topRerank * 0.45) {
-          return false;
+          const sameTopicUpdate = isNewerExplicit && (isRecencyQuery || isUpd) && (
+            jaccardSim(tokenSetOf(c.r.text), topTokens) >= 0.16
+            || (e5Mode && (c.rawSem || 0) >= (topCand.rawSem || 0) - 0.04)
+            || c.effIdfCov >= topIdfCov * 0.55
+          );
+          if (!sameTopicUpdate) return false;
         }
         return true;
       });
@@ -1579,19 +2647,26 @@ export const recallMethods = {
           const datePos = hasSpread ? (cDate - minDate) / (maxDate - minDate) : 1;
           const relMatch = Math.min(1, Math.max(0.55, c.idfCov / topIdfCov));
           const isUpdateDoc = UPDATE_DOC_RE.test(fold(c.r.text));
+          const topicOverlap = c === topCand ? 1 : jaccardSim(tokenSetOf(c.r.text), topTokens);
+          const sameTopic = topicOverlap >= 0.16 || c.effIdfCov >= topIdfCov * 0.50 || (e5Mode && (c.rawSem || 0) >= (topCand.rawSem || 0) - 0.04);
           if (isRecencyQuery) {
             if (hasSpread && datePos > 0) {
-              const bonus = (0.28 * datePos + (isUpdateDoc && datePos > 0.5 ? 0.10 : 0)) * relMatch;
+              let bonus = (0.30 * datePos + (isUpdateDoc && datePos > 0.5 ? 0.12 : 0)) * relMatch;
+              if (c !== topCand && datePos >= 0.95 && sameTopic && (isUpdateDoc || topicOverlap >= 0.18) && c.score >= topScore * 0.42 && topExplicitDate !== null && cDate > topExplicitDate + 14 * DAY_MS) {
+                bonus = Math.min(0.58, Math.max(bonus, (topScore - c.score) + 0.03));
+              }
               c.score = round(c.score + bonus);
               adjusted = true;
             } else if (!hasSpread && isUpdateDoc && topExplicitDate === null) {
-              c.score = round(c.score + 0.22 * relMatch);
+              c.score = round(c.score + 0.24 * relMatch);
               adjusted = true;
             }
           } else if (hasSpread && topExplicitDate !== null && cDate > topExplicitDate + 14 * DAY_MS) {
-            const topicOverlap = jaccardSim(tokenSetOf(c.r.text), topTokens);
             if (topicOverlap >= 0.20 || (isUpdateDoc && topicOverlap >= 0.12)) {
-              const bonus = (0.18 * datePos + (isUpdateDoc ? 0.08 : 0)) * relMatch;
+              let bonus = (0.20 * datePos + (isUpdateDoc ? 0.10 : 0)) * relMatch;
+              if (datePos >= 0.95 && isUpdateDoc && topicOverlap >= 0.20 && c.score >= topScore * 0.50) {
+                bonus = Math.min(0.45, Math.max(bonus, (topScore - c.score) + 0.02));
+              }
               c.score = round(c.score + bonus);
               adjusted = true;
             }
@@ -1618,7 +2693,14 @@ export const recallMethods = {
         const k = deduped[i];
         if (k.r.text_hash === c.r.text_hash) { dupAt = i; break; }
         const kv = vecOf(k.r.id);
-        if (v && kv && cosineSim(v, kv) >= DEDUP_THRESHOLD) { dupAt = i; break; }
+        if (v && kv && cosineSim(v, kv) >= DEDUP_THRESHOLD) {
+          const kDate = k.r.event_date && k.r.event_date !== k.r.created_at ? k.r.event_date : null;
+          const cDate = c.r.event_date && c.r.event_date !== c.r.created_at ? c.r.event_date : null;
+          const distinctDatedSource = k.r.source_id !== c.r.source_id
+            && ((kDate !== null && cDate !== null && Math.abs(kDate - cDate) >= DAY_MS)
+              || (kDate !== null) !== (cDate !== null));
+          if (!distinctDatedSource) { dupAt = i; break; }
+        }
       }
       if (dupAt === -1) deduped.push(c);
       else if (c.r.trust_level > deduped[dupAt].r.trust_level) deduped[dupAt] = { ...c, score: deduped[dupAt].score };
@@ -1632,85 +2714,355 @@ export const recallMethods = {
 
     // ---- Asymmetric read-side admission gate + fail-open breaker ----
     const admissionRes = await this.evaluateRecallAdmission({ scopeId, query, candidates: mmrKept, now });
-    const kept = admissionRes.candidates;
+    let kept = admissionRes.candidates;
     const admission = admissionRes.telemetry;
 
-    // ---- Calibrated Abstention gate ----
+    // ---- Calibrated Abstention gate v4 (BR-evidence-gate-001..009) ----
     const framing = framingText(scopeId);
     let abstained = false;
     let abstainReason = null;
+    const rerankApplied = rerankRes.telemetry?.outcome === 'applied';
+    let rawQueryToksCache = null;
+    const getRawQueryToks = () => (rawQueryToksCache ??= rawWordTokens(query));
+    const queryAccented = hasDiacritics(query);
+    const queryFoldedSet = new Set(uniqueQFolded);
+    const properSpanTokens = new Set();
+    for (const sp of properSpans) {
+      for (const w of sp.split(' ')) if (w) properSpanTokens.add(w);
+    }
+
     if (allowAbstain) {
       if (!kept.length) {
         abstained = true;
         abstainReason = 'no_candidates';
       } else if (!(win && strictTerms.length === 0)) {
         const top = kept[0];
-        const topTextsLower = kept.slice(0, 5).map((x) => x.r.text.toLowerCase()).join('\n');
-        const topTextsFolded = fold(kept.slice(0, 3).map((x) => x.r.text).join(' '));
-        const identifiers = extractIdentifiers(query);
-        const properSpans = extractProperSpans(query);
+        const top10 = kept.slice(0, 10);
+        const top5 = kept.slice(0, 5);
+        const top3 = kept.slice(0, 3);
+        const top5Lower = top5.map((x) => x.r.text.toLowerCase());
+        const identifiers = queryIdentifiers;
+        const topRerank = rerankApplied && typeof top.rerankScore === 'number' ? top.rerankScore : null;
 
-        // 1. A specific identifier in the question does not appear in any of the top-5 candidates
-        if (identifiers.length && !identifiers.some((id) => topTextsLower.includes(id))) {
-          if (!(e5Mode && top.rawSem >= 0.88)) {
-            abstained = true;
-            abstainReason = 'missing_identifier';
-          }
+        // 1. Strict identifier guard (BR-evidence-gate-004): every query identifier must appear with word boundaries in top-5
+        if (identifiers.length && !identifiers.every((id) => top5Lower.some((txt) => hasBoundedMatch(txt, id)))) {
+          abstained = true;
+          abstainReason = 'missing_identifier';
         }
 
-        // 2. A specific proper name/entity appears in the question but is entirely absent from the top-3
+        // 2. Strict proper-entity identity verification (BR-evidence-gate-003): no fuzzy entity bridging
         if (!abstained && properSpans.length) {
-          const anySpanMatched = properSpans.some((sp) => {
-            if (topTextsFolded.includes(sp)) return true;
-            const parts = sp.split(' ').filter((p) => p.length >= 3);
-            if (parts.length >= 2) {
-              const matchedParts = parts.filter((p) => topTextsFolded.includes(p)).length;
-              return matchedParts / parts.length >= 0.6;
+          const spanMatchedInTop5 = properSpans.map((sp) => top5.some((c) => {
+            const cm = getCandMeta(c);
+            return matchesProperSpanInCandidate(sp, cm.docFoldedSeq, cm.docFolded, termDf);
+          }));
+          const anyTop5Matched = spanMatchedInTop5.some(Boolean);
+          const allSpansSatisfied = properSpans.every((sp, idx) => {
+            if (spanMatchedInTop5[idx]) return true;
+            const rawParts = sp.split(' ').filter(Boolean);
+            const stripped = rawParts.filter((p) => !ENTITY_GENERIC_SUFFIXES.has(p));
+            const coreParts = stripped.length ? stripped : rawParts;
+            const allPartsKnown = coreParts.length > 0 && coreParts.every((p) => (termDf.get(p) || 0) > 0);
+            if (allPartsKnown && top10.some((c) => {
+              const cm = getCandMeta(c);
+              return matchesProperSpanInCandidate(sp, cm.docFoldedSeq, cm.docFolded, termDf);
+            })) {
+              return true;
+            }
+            // In large corpora (N>=30) with multiple capitalized spans where a primary entity matched in top-5,
+            // do not treat a lone secondary capitalized word (e.g. nationality, acronym, holiday, title) as an absent entity;
+            // multi-word entities (e.g. 'Thien Ha Xanh', 'Zenith Logistics') remain strictly verified.
+            if (properSpans.length >= 2 && anyTop5Matched && N >= 30 && rawParts.length === 1) {
+              return true;
             }
             return false;
           });
-          if (!anySpanMatched && !(e5Mode && top.rawSem >= 0.88) && top.cov < 0.7) {
+          if (!allSpansSatisfied) {
             abstained = true;
             abstainReason = 'absent_entity';
           }
         }
 
-        // 3. Overall evidence coverage is too weak (rescues valid paraphrases with high-IDF matches while rejecting OOV attribute traps)
+        // 3. Zero fuzzy tolerance on hard numeric constraints (ports, years, amounts, decimals, spec versions) (BR-evidence-gate-004)
+        if (!abstained) {
+          const queryNums = extractQueryNumericConstraints(query, {
+            timeWords,
+            hypotheticalDateTokens,
+            identifiers,
+            winMatched: win?.matched,
+          });
+          if (queryNums.length) {
+            const numPool = N >= 30 ? top10 : top5;
+            const poolNums = numPool.map((c) => extractCandidateNumbers(c.r.text, c.r.event_date, this.tzHours));
+            const allNumsSupported = queryNums.every((qNum) => {
+              if (poolNums.some((numSet) => qNum.accepted.some((n) => numSet.has(n)))) return true;
+              if (N >= 30 && !qNum.strict) {
+                // In large corpora (e.g. multi-session chat logs), skip abstaining on bare numbers/years
+                // if the number exists in-scope or if it's a calendar year without explicit spec prefix
+                const knownInScope = qNum.accepted.some((n) => (termDf.get(n) || 0) > 0);
+                if (knownInScope || qNum.isYear) return true;
+              }
+              return false;
+            });
+            if (!allNumsSupported) {
+              abstained = true;
+              abstainReason = 'insufficient_evidence';
+            }
+          }
+        }
+
+        // 4. Negation & polarity consistency gate (BR-evidence-gate-005)
+        if (!abstained) {
+          const qPolarity = detectQueryPolarity(query);
+          if (qPolarity !== 'neutral') {
+            const polSource = N >= 30 ? top10 : top5;
+            const relevantPol = polSource.filter((c) => c.effCov > 0 || c.arms.entity > 0 || c.arms.semantic >= 0.45);
+            const polPool = relevantPol.length ? relevantPol : top3;
+            const pols = polPool.map((c) => detectCandidatePolarity(c.r.text, queryFoldedSet));
+            if (qPolarity === 'negative') {
+              if (!pols.some((p) => p.hasNegation)) {
+                abstained = true;
+                abstainReason = 'insufficient_evidence';
+              }
+            } else if (qPolarity === 'positive_permission') {
+              const anyProhibits = pols.slice(0, 3).some((p) => p.hasProhibition);
+              const anyPermits = pols.some((p) => p.hasPermission && !p.hasProhibition);
+              if (anyProhibits && !anyPermits) {
+                abstained = true;
+                abstainReason = 'insufficient_evidence';
+              }
+            }
+          }
+        }
+
+        // 5. Entity-present / absent-property rejection (BR-evidence-gate-006)
+        if (!abstained) {
+          const entityTokens = new Set(properSpanTokens);
+          if (top.arms.entity > 0 && matchedEntityTokens.size) {
+            for (const w of matchedEntityTokens) entityTokens.add(w);
+          }
+          if (entityTokens.size > 0) {
+            const matchedEntityPresent = [...entityTokens].some((w) => top3.some((c) => getCandMeta(c).docFolded.has(w)));
+            if (matchedEntityPresent) {
+              const attrTokens = [];
+              for (const w of uniqueQFolded) {
+                if (entityTokens.has(w)) continue;
+                if (ENTITY_CONTAINER_WORDS.has(w)) continue;
+                if (QUESTION_FILLER_TOKENS.has(w) || GENERIC_ATTRIBUTE_VERBS.has(w) || TEMPORAL_MODIFIER_UNACCENTED.has(w)) continue;
+                if (hypotheticalDateTokens.has(w) || /\d/.test(w) || NUMBER_WORD_SET.has(w)) continue;
+                attrTokens.push(w);
+              }
+              if (attrTokens.length >= 1) {
+                const attrPool = N < 15 ? top3 : kept.slice(0, 8);
+                const attrSupported = attrTokens.filter((w) => {
+                  const st = qStemMap.get(w);
+                  return attrPool.some((c) => {
+                    const cm = getCandMeta(c);
+                    if (cm.docFolded.has(w) || Boolean(c.fuzzyHits && c.fuzzyHits.has(w))) return true;
+                    if (st) {
+                      for (const dt of cm.docToks) {
+                        if (dt.exact === dt.folded && dt.folded.length >= 4 && enStem(dt.folded) === st) return true;
+                      }
+                    }
+                    return false;
+                  });
+                }).length;
+                if (attrSupported === 0) {
+                  const oovAttrCount = attrTokens.filter((w) => effTermDf(w) === 0).length;
+                  const neuralStrong = (topRerank !== null && topRerank >= 0.30)
+                    || (e5Mode && topRerank === null && top.rawSem >= 0.875 && oovAttrCount < 2);
+                  const absentAttrTrap = N < 15
+                    ? (oovAttrCount >= 1 && !(topRerank !== null && topRerank >= 0.55 && attrTokens.length === 1))
+                    : (oovAttrCount === attrTokens.length && oovAttrCount >= 2 && top.effCov < 0.32 && !top.hasRareHit && top.arms.semantic < 0.40);
+                  if (absentAttrTrap && !neuralStrong) {
+                    abstained = true;
+                    abstainReason = 'insufficient_evidence';
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 5b. Ambiguous OOV typo disambiguation guard (BR-evidence-gate-001)
+        if (!abstained && ambiguousFuzzyTerms.size > 0 && !(topRerank !== null && topRerank >= 0.55)) {
+          const stillAmbig = [...ambiguousFuzzyTerms].some((w) => !top5.some((c) => getCandMeta(c).docFolded.has(w)));
+          if (stillAmbig) {
+            abstained = true;
+            abstainReason = 'insufficient_evidence';
+          }
+        }
+
+        // 6. Language-aware compound-noun / distinguishing-modifier substitution guard (only when top aligns with head & concise query)
+        if (!abstained && top.effCov >= 0.50 && uniqueQFolded.length <= 6 && !(topRerank !== null && topRerank >= 0.55) && !(queryAccented && uniqueQFolded.length >= 5 && top.effCovHits >= 3 && top.effIdfCov >= 0.45)) {
+          const qTokByFolded = new Map();
+          for (const t of terms) if (!qTokByFolded.has(t.folded)) qTokByFolded.set(t.folded, t);
+          const candSupportsQTerm = (c, w) => {
+            if (c.fuzzyHits && c.fuzzyHits.has(w)) return true;
+            const cm = getCandMeta(c);
+            if (!cm.docFolded.has(w)) return false;
+            const qt = qTokByFolded.get(w);
+            if (!qt || qt.exact === qt.folded || !cm.docAccented) return true;
+            return cm.docExact.has(qt.exact);
+          };
+          const visibleTermPresent = (tok) => {
+            if (rescuedQueryTerms.has(tok.folded)) return true;
+            const df = termDf.get(tok.folded) || 0;
+            if (df === 0) return false;
+            if (queryAccented && tok.exact !== tok.folded) {
+              const eDf = termExactDf.get(tok.exact) || 0;
+              if (eDf === 0) return false;
+              if (!deviceLocal && eDf <= 3) {
+                return candidates.slice(0, 24).some((c) => getCandMeta(c).docExact.has(tok.exact));
+              }
+              return true;
+            }
+            if (!deviceLocal && df <= 3) {
+              return candidates.slice(0, 24).some((c) => getCandMeta(c).docFolded.has(tok.folded));
+            }
+            return true;
+          };
+          const unmatchedTop = new Set();
+          for (const w of uniqueQFolded) {
+            if (candSupportsQTerm(top, w)) continue;
+            if (hypotheticalDateTokens.has(w) || /\d/.test(w)) continue;
+            unmatchedTop.add(w);
+          }
+          const unmatchedContentCount = [...unmatchedTop].filter((w) => w.length >= 2 && !COMPOUND_NON_MODIFIER_EXACT.has(w) && !QUESTION_FILLER_TOKENS.has(w)).length;
+          if (unmatchedContentCount === 1) {
+            const topMeta = getCandMeta(top);
+            const topRaw = rawWordTokens(top.r.text);
+            const topHasConflict = hasCandidateCompoundConflict({
+              rawQueryToks: getRawQueryToks(),
+              queryAccented,
+              queryFoldedSet,
+              unmatchedTerms: unmatchedTop,
+              candRawToks: topRaw,
+              candDocFoldedSet: topMeta.docFolded,
+              candFuzzyHits: top.fuzzyHits,
+              properSpanTokens,
+              termDf,
+              visibleTermPresent,
+              requireOov: true,
+            });
+            if (topHasConflict) {
+              const altSupports = kept.slice(1, 6).some((c) => [...unmatchedTop].every((w) => candSupportsQTerm(c, w)) && c.effCov >= 0.5);
+              if (!altSupports) {
+                abstained = true;
+                abstainReason = 'insufficient_evidence';
+              }
+            }
+          }
+        }
+
+        // 7. Overall evidence coverage gate (exact baseline oovAttributeTrap + corroborated fuzzy coverage)
         if (!abstained && effQFolded.length >= 2) {
-          const oovCount = effQFolded.filter((w) => (termDf.get(w) || 0) === 0).length;
-          const vocabRatio = (effQFolded.length - oovCount) / Math.max(1, effQFolded.length);
-          const oovAttributeTrap = N >= 5 && oovCount >= 2 && top.idfCov < 0.38 && !top.hasRareHit;
+          const isRescuedOrKnown = (w) => {
+            if (rescuedQueryTerms.has(w)) return true;
+            const df = effTermDf(w);
+            if (df === 0) return false;
+            if (!deviceLocal && (termDf.get(w) || 0) <= 3 && (termStemDf.get(w) || 0) === 0 && !candidates.slice(0, 24).some((c) => getCandMeta(c).docFolded.has(w))) return false;
+            return true;
+          };
+          const effOovCount = effQFolded.filter((w) => !isRescuedOrKnown(w)).length;
+          const vocabRatio = (effQFolded.length - effOovCount) / Math.max(1, effQFolded.length);
+          const effCov = top.effCov;
+          const effIdfCov = top.effIdfCov;
+          const effKnownHits = top.knownHits + (top.fuzzyHits ? top.fuzzyHits.size : 0);
+          const effKnownDenom = knownQFolded.length + rescuedQueryTerms.size;
+          const effKnownCov = effKnownDenom ? Math.min(1, effKnownHits / effKnownDenom) : top.knownCov;
+          const oovAttributeTrap = N >= 5 && effOovCount >= 2 && effIdfCov < 0.38 && !top.hasRareHit;
+
           if (e5Mode && !degraded) {
-            const rerankApplied = rerankRes.telemetry?.outcome === 'applied';
-            const topRerank = rerankApplied && typeof top.rerankScore === 'number' ? top.rerankScore : null;
-            if (topRerank !== null) {
-              // Cross-encoder relevance score separates true paraphrases from same-domain unanswerable traps cleanly.
-              const lowRerankTrap = (topRerank < 0.04 && top.idfCov < 0.55)
-                || (topRerank < 0.14 && top.idfCov < 0.38 && top.cov < 0.45 && top.arms.entity < 0.40)
-                || (oovAttributeTrap && topRerank < 0.25);
+            const unaccentedViRerank = !queryAccented && getCandMeta(top).docAccented;
+            if (topRerank !== null && !(unaccentedViRerank && effIdfCov >= 0.42 && !oovAttributeTrap && top.rawSem >= 0.83)) {
+              // Cluster-contrast calibrated dual-neural consensus abstention:
+              // - rrContrast compares #1 against the #3 competitor (same entity cluster), not multi-domain median.
+              // - Never lets weak cross-encoder contrast bypass oovAttributeTrap (< 0.25), preserving strong unanswerable recall.
+              const rrContrast = typeof top.rerankContrast === 'number' ? top.rerankContrast : 1;
+              const sharpClusterPeak = topRerank >= 0.030 && rrContrast >= 3.2;
+              const oovFlatLowRerank = !unaccentedViRerank && N >= 5 && effOovCount >= 1 && topRerank < 0.034 && rrContrast < 2.8 && effIdfCov < 0.70;
+              const veryLowRerank = topRerank < 0.014 && rrContrast < 4.5 && effIdfCov < 0.58 && top.rawSem < 0.892;
+              const lowRerankWeakConsensus = !sharpClusterPeak && topRerank < 0.038 && effIdfCov < 0.48 && top.rawSem < 0.872;
+              const lowRerankLowCov = !sharpClusterPeak && topRerank < 0.12 && effIdfCov < 0.36 && effCov < 0.45 && top.rawSem < 0.878 && (top.arms.entity < 0.40 || topRerank < 0.05);
+              const lowRerankTrap = oovFlatLowRerank
+                || veryLowRerank
+                || lowRerankWeakConsensus
+                || lowRerankLowCov
+                || (oovAttributeTrap && topRerank < 0.25 && !(topRerank >= 0.035 && rrContrast >= 4.0));
               if (lowRerankTrap) {
                 abstained = true;
                 abstainReason = 'insufficient_evidence';
               }
             } else if (
               (oovAttributeTrap && top.rawSem < 0.875)
-              || (top.cov < 0.34 && top.idfCov < 0.34 && top.rawSem < 0.845 && top.arms.entity < 0.35)
+              || (effCov < 0.34 && effIdfCov < 0.34 && top.rawSem < 0.845 && top.arms.entity < 0.35)
             ) {
               abstained = true;
               abstainReason = 'insufficient_evidence';
             }
           } else {
             const strongKnownEvidence = !oovAttributeTrap && (
-              (top.knownHits >= 2 && top.knownCov >= 0.50 && vocabRatio >= 0.40 && (N < 5 || top.idfCov >= 0.34 || top.hasRareHit))
-              || (top.idfCov >= 0.42 && top.knownHits >= 2)
-              || (top.knownHits >= 1 && top.hasRareHit && top.knownCov >= 0.50 && effQFolded.length <= 4)
-              || (top.arms.entity >= 0.45 && top.knownHits >= 1 && (N < 5 || top.idfCov >= 0.30))
+              (effKnownHits >= 2 && effKnownCov >= 0.50 && vocabRatio >= 0.40 && (N < 5 || effIdfCov >= 0.34 || top.hasRareHit))
+              || (effIdfCov >= 0.42 && effKnownHits >= 2)
+              || (effKnownHits >= 1 && top.hasRareHit && effKnownCov >= 0.50 && effQFolded.length <= 4)
+              || (top.arms.entity >= 0.45 && effKnownHits >= 1 && (N < 5 || effIdfCov >= 0.30))
+              || (effQFolded.length >= 8 && effKnownHits >= 4 && top.hasRareHit && vocabRatio >= 0.60 && effIdfCov >= 0.28)
             );
-            if (oovAttributeTrap || (!strongKnownEvidence && top.cov < 0.45 && top.arms.semantic < 0.55)) {
+            if (oovAttributeTrap || (!strongKnownEvidence && effCov < 0.45 && top.arms.semantic < 0.55)) {
               abstained = true;
               abstainReason = 'insufficient_evidence';
             }
           }
+        }
+
+        // 8. Prune clearly off-target partial-head distractors when top candidate uniquely covers the distinguishing terms
+        if (!abstained && kept.length >= 2 && top.effCov >= 0.85) {
+          const topMeta = getCandMeta(top);
+          const topMatchedTerms = uniqueQFolded.filter((w) => topMeta.docFolded.has(w) || Boolean(top.fuzzyHits && top.fuzzyHits.has(w)));
+          const topFuzzyTerms = top.fuzzyHits ? [...top.fuzzyHits.keys()] : [];
+          const minTopDf = topMatchedTerms.reduce((min, w) => {
+            const df = termDf.get(w) || 0;
+            return df > 0 && df < min ? df : min;
+          }, Infinity);
+          const topDistinguishing = topMatchedTerms.filter((w) => (top.fuzzyHits && top.fuzzyHits.has(w)) || (minTopDf < Infinity && (termDf.get(w) || 0) === minTopDf && (termDf.get(w) || 0) < N));
+          kept = kept.filter((c, idx) => {
+            if (idx === 0) return true;
+            const rerankStrong = rerankApplied && typeof c.rerankScore === 'number' && c.rerankScore >= 0.35;
+            if (rerankStrong) return true;
+            if (c.effCov === 0 && c.arms.entity === 0 && c.arms.graph === 0 && c.arms.temporal === 0) {
+              return false;
+            }
+            if (top.effCov >= 0.90 && top.effIdfCov >= 0.75
+              && c.effCov < 0.80 && c.effCovHits < 4
+              && c.arms.entity === 0 && c.arms.graph === 0) {
+              const cm = getCandMeta(c);
+              const cUnmatched = new Set(uniqueQFolded.filter((w) => !cm.docFolded.has(w) && !(c.fuzzyHits && c.fuzzyHits.has(w))));
+              const cMissedTop = topMatchedTerms.some((w) => cUnmatched.has(w));
+              if (cMissedTop) {
+                const cConflict = hasCandidateCompoundConflict({
+                  rawQueryToks: getRawQueryToks(),
+                  queryAccented,
+                  queryFoldedSet,
+                  unmatchedTerms: cUnmatched,
+                  candRawToks: rawWordTokens(c.r.text),
+                  candDocFoldedSet: cm.docFolded,
+                  candFuzzyHits: c.fuzzyHits,
+                  properSpanTokens,
+                  termDf: null,
+                  requireOov: false,
+                });
+                const cMissedAllDistinguishing = topDistinguishing.length > 0
+                  && !topDistinguishing.some((w) => cm.docFolded.has(w) || Boolean(c.fuzzyHits && c.fuzzyHits.has(w)));
+                const cMissedFuzzy = topFuzzyTerms.length > 0
+                  && !topFuzzyTerms.some((w) => cm.docFolded.has(w) || Boolean(c.fuzzyHits && c.fuzzyHits.has(w)));
+                if (cConflict || (c.effCov <= 0.50 && c.effCovHits <= 2 && (cMissedAllDistinguishing || cMissedFuzzy) && c.score < top.score * 0.60)) {
+                  return false;
+                }
+              }
+            }
+            return true;
+          });
         }
       }
     }
@@ -1749,7 +3101,11 @@ export const recallMethods = {
 
     // If memory_records is empty or refused, check whether the 3 knowledge islands have tightly matching verified evidence
     let islandsOnlyMode = false;
-    if (abstained && hasIslandHits && hasStrongGroundedIslandHit(query, terms, timeWords, islandFacts, islandLessons, islandVault)) {
+    if (abstained && hasIslandHits && hasStrongGroundedIslandHit(query, terms, timeWords, islandFacts, islandLessons, islandVault, {
+      hypotheticalDateTokens,
+      winMatched: win?.matched,
+      tzHours: this.tzHours,
+    })) {
       abstained = false;
       abstainReason = null;
       islandsOnlyMode = true;
@@ -2156,7 +3512,7 @@ export const recallMethods = {
   },
 };
 
-function hasStrongGroundedIslandHit(query, terms, timeWords, verifiedFacts, activeLessons, vaultMatches) {
+function hasStrongGroundedIslandHit(query, terms, timeWords, verifiedFacts, activeLessons, vaultMatches, opts = {}) {
   const pool = [
     ...verifiedFacts.map((f) => ({ text: `${f.subject} ${f.predicate} ${f.value}`, score: f.score || 0 })),
     ...vaultMatches.map((v) => ({ text: v.text || '', score: v.score || 0 })),
@@ -2165,28 +3521,97 @@ function hasStrongGroundedIslandHit(query, terms, timeWords, verifiedFacts, acti
   if (!pool.length) return false;
 
   pool.sort((a, b) => b.score - a.score);
-  const topTextsLower = pool.slice(0, 6).map((x) => x.text.toLowerCase()).join('\n');
-  const topTextsFolded = fold(pool.slice(0, 6).map((x) => x.text).join(' '));
+  const top6 = pool.slice(0, 6);
+  const top6Lower = top6.map((x) => x.text.toLowerCase());
+  const top6Meta = top6.map((x) => {
+    const toks = tokenize(x.text);
+    return {
+      text: x.text,
+      docExact: new Set(toks.map((t) => t.exact)),
+      docFolded: new Set(toks.map((t) => t.folded)),
+      docAccented: toks.some((t) => t.exact !== t.folded),
+      docFoldedSeq: ` ${toks.map((t) => t.folded).join(' ')} `,
+    };
+  });
+
   const identifiers = extractIdentifiers(query);
-  if (identifiers.length && !identifiers.some((id) => topTextsLower.includes(id))) {
+  if (identifiers.length && !identifiers.every((id) => top6Lower.some((txt) => hasBoundedMatch(txt, id)))) {
     return false;
   }
 
-  const bestCov = Math.max(...pool.slice(0, 6).map((x) => queryCoverage(x.text, query, timeWords)), 0);
-  const properSpans = extractProperSpans(query);
-  if (properSpans.length) {
-    const anySpanMatched = properSpans.some((sp) => {
-      if (topTextsFolded.includes(sp)) return true;
-      const parts = sp.split(' ').filter((p) => p.length >= 3);
-      if (parts.length >= 2) {
-        const matchedParts = parts.filter((p) => topTextsFolded.includes(p)).length;
-        return matchedParts / parts.length >= 0.6;
-      }
+  const queryNums = extractQueryNumericConstraints(query, {
+    timeWords,
+    hypotheticalDateTokens: opts.hypotheticalDateTokens,
+    identifiers,
+    winMatched: opts.winMatched,
+  });
+  if (queryNums.length) {
+    const numSets = top6.map((x) => extractCandidateNumbers(x.text, null, opts.tzHours || 0));
+    if (!queryNums.every((qNum) => numSets.some((ns) => qNum.accepted.some((n) => ns.has(n))))) {
       return false;
-    });
-    if (!anySpanMatched && bestCov < 0.55) return false;
+    }
   }
 
+  const properSpans = extractProperSpans(query);
+  const properSpanTokens = new Set();
+  for (const sp of properSpans) for (const w of sp.split(' ')) if (w) properSpanTokens.add(w);
+  if (properSpans.length) {
+    const allSpansMatched = properSpans.every((sp) => top6Meta.some((m) => matchesProperSpanInCandidate(sp, m.docFoldedSeq, m.docFolded)));
+    if (!allSpansMatched) return false;
+  }
+
+  const qFoldedSet = new Set(terms.map((t) => t.folded));
+  const qPolarity = detectQueryPolarity(query);
+  if (qPolarity !== 'neutral') {
+    const pols = top6.map((x) => detectCandidatePolarity(x.text, qFoldedSet));
+    if (qPolarity === 'negative' && !pols.some((p) => p.hasNegation)) return false;
+    if (qPolarity === 'positive_permission' && pols.slice(0, 3).some((p) => p.hasProhibition) && !pols.some((p) => p.hasPermission && !p.hasProhibition)) {
+      return false;
+    }
+  }
+
+  if (properSpans.length) {
+    const attrTokens = [...qFoldedSet].filter((w) => !properSpanTokens.has(w)
+      && !ENTITY_CONTAINER_WORDS.has(w)
+      && !QUESTION_FILLER_TOKENS.has(w)
+      && !GENERIC_ATTRIBUTE_VERBS.has(w)
+      && !TEMPORAL_MODIFIER_UNACCENTED.has(w)
+      && !(opts.hypotheticalDateTokens && opts.hypotheticalDateTokens.has(w))
+      && !/\d/.test(w)
+      && !NUMBER_WORD_SET.has(w));
+    if (attrTokens.length >= 1 && !attrTokens.some((w) => top6Meta.some((m) => m.docFolded.has(w)))) {
+      return false;
+    }
+  }
+
+  const qTokByFolded = new Map();
+  for (const t of terms) if (!qTokByFolded.has(t.folded)) qTokByFolded.set(t.folded, t);
+  const metaSupports = (m, w) => {
+    if (!m.docFolded.has(w)) return false;
+    const qt = qTokByFolded.get(w);
+    if (!qt || qt.exact === qt.folded || !m.docAccented) return true;
+    return m.docExact.has(qt.exact);
+  };
+  const unmatchedIsland = new Set([...qFoldedSet].filter((w) => !/\d/.test(w)
+    && !(opts.hypotheticalDateTokens && opts.hypotheticalDateTokens.has(w))
+    && !metaSupports(top6Meta[0], w)));
+  if (unmatchedIsland.size > 0 && hasCandidateCompoundConflict({
+    rawQueryToks: rawWordTokens(query),
+    queryAccented: hasDiacritics(query),
+    queryFoldedSet: qFoldedSet,
+    unmatchedTerms: unmatchedIsland,
+    candRawToks: rawWordTokens(top6[0].text),
+    candDocFoldedSet: top6Meta[0].docFolded,
+    candFuzzyHits: null,
+    properSpanTokens,
+    termDf: null,
+    requireOov: false,
+  })) {
+    const altSupports = top6Meta.slice(1, 3).some((m) => [...unmatchedIsland].every((w) => metaSupports(m, w)));
+    if (!altSupports) return false;
+  }
+
+  const bestCov = Math.max(...top6.map((x) => queryCoverage(x.text, query, timeWords)), 0);
   if (terms.length >= 2 && bestCov < 0.35 && !identifiers.length) return false;
   return true;
 }

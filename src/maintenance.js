@@ -43,19 +43,67 @@ export function maintenanceIntervalFromEnv(env = process.env) {
  * A failing step is logged and never stops the remaining steps or scopes; overlapping passes are skipped.
  * `stop()` cancels the timer and resolves once any in-flight pass has finished.
  */
-export function startMaintenance(engine, { scopes, principalId, intervalMs, log }) {
+function shouldWarmVectorScope(engine, scopeId, prewarmSet, model) {
+  if (prewarmSet.size === 0) return false;
+  if (prewarmSet.has(scopeId)) return true;
+  if (!prewarmSet.has('auto')) return false;
+  if (!engine.db || typeof engine.db.prepare !== 'function') return true;
+  try {
+    const rows = engine.db.prepare(
+      'SELECT scope_id FROM vectors WHERE invalid_at IS NULL AND model = ? GROUP BY scope_id ORDER BY COUNT(*) DESC LIMIT 8'
+    ).all(model);
+    return rows.some((r) => r.scope_id === scopeId);
+  } catch {
+    return false;
+  }
+}
+
+export function startMaintenance(engine, { scopes, principalId, intervalMs, log, prewarmScopes = [] }) {
   const emit = typeof log === 'function' ? log : null;
+  const prewarmSet = new Set(
+    Array.isArray(prewarmScopes)
+      ? prewarmScopes.map((s) => String(s || '').trim()).filter(Boolean)
+      : [],
+  );
   let inflight = null;
   let stopped = false;
   const pass = async () => {
     for (const scopeId of scopes) {
+      let mutated = false;
       for (const [step, method] of [['consolidate', 'consolidateScope'], ['dream', 'dreamScope'], ['person_profiles', 'refreshPersonProfiles']]) {
         if (stopped) return;
         try {
           const res = await engine[method]({ scopeId, principalId });
+          if ((step === 'consolidate' || step === 'dream') && res?.status === 'promoted' && !res?.reused) {
+            mutated = true;
+          }
           emit?.({ event: 'maintenance', scopeId, step, ok: res?.ok !== false, status: res?.status, reason: res?.reason });
         } catch (err) {
           emit?.({ event: 'maintenance', scopeId, step, ok: false, error: err?.message ?? String(err) });
+        }
+      }
+      if (stopped || !mutated) continue;
+      if (typeof engine.warmIslandStats === 'function') {
+        const t0 = Date.now();
+        try {
+          engine.warmIslandStats(scopeId);
+          emit?.({ event: 'maintenance_warm', scopeId, step: 'islands', ok: true, ms: Date.now() - t0 });
+        } catch (err) {
+          emit?.({ event: 'maintenance_warm', scopeId, step: 'islands', ok: false, error: err?.message ?? String(err), ms: Date.now() - t0 });
+        }
+      }
+      const model = engine.encoder?.model || null;
+      if (!stopped && typeof engine.vectorIndexAsync === 'function' && model && shouldWarmVectorScope(engine, scopeId, prewarmSet, model)) {
+        const t0 = Date.now();
+        try {
+          if (typeof engine.drainQueue === 'function') {
+            await engine.drainQueue({ scopeId, batch: 20 });
+          }
+          if (stopped) return;
+          const idx = await engine.vectorIndexAsync(scopeId, model);
+          emit?.({ event: 'maintenance_warm', scopeId, step: 'vectors', ok: true, mode: idx?.mode ?? 'none', ms: Date.now() - t0 });
+        } catch (err) {
+          emit?.({ event: 'maintenance_warm', scopeId, step: 'vectors', ok: false, error: err?.message ?? String(err), ms: Date.now() - t0 });
         }
       }
     }

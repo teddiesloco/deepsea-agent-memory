@@ -736,6 +736,7 @@ export class AdaptiveVectorIndex {
     this.model = null;
     this._builtCount = 0;
     this._appendedSinceBuild = 0;
+    this._tombstones = new Set();
     this._centroidScores = new Float32Array(0);
     this._probeClusters = new Int32Array(0);
     this._probeScores = new Float32Array(0);
@@ -838,6 +839,7 @@ export class AdaptiveVectorIndex {
     const count = keptIds.length;
     this.ids = keptIds;
     this.pos = pos;
+    this._tombstones.clear();
     this.capacity = count;
     this.lastScanned = 0;
 
@@ -963,6 +965,7 @@ export class AdaptiveVectorIndex {
     this.dim = dim;
     this.ids = ids;
     this.pos = pos;
+    this._tombstones.clear();
     this.lastScanned = 0;
     const count = ids.length;
     if (q === null && count >= threshold && count > 0) toIvf();
@@ -1085,6 +1088,7 @@ export class AdaptiveVectorIndex {
     const count = keptIds.length;
     this.ids = keptIds;
     this.pos = pos;
+    this._tombstones.clear();
     this.capacity = count;
     this.lastScanned = 0;
 
@@ -1148,10 +1152,68 @@ export class AdaptiveVectorIndex {
     return this;
   }
 
+  _compactTombstones() {
+    if (this._tombstones.size === 0) return;
+    const dim = this.dim;
+    const oldCount = this.ids.length;
+    const liveIds = [];
+    const livePos = new Map();
+    const keepSlots = [];
+    for (let slot = 0; slot < oldCount; slot += 1) {
+      if (this._tombstones.has(slot)) continue;
+      livePos.set(this.ids[slot], liveIds.length);
+      liveIds.push(this.ids[slot]);
+      keepSlots.push(slot);
+    }
+    const liveCount = liveIds.length;
+    if (this.mode === 'exact') {
+      const compact = new Float32Array(liveCount * dim);
+      for (let i = 0; i < liveCount; i += 1) {
+        const s = keepSlots[i];
+        compact.set(this.matrix.subarray(s * dim, (s + 1) * dim), i * dim);
+      }
+      this.matrix = compact;
+    } else {
+      const compactQ = new Int8Array(liveCount * dim);
+      const compactScales = new Float32Array(liveCount);
+      for (let i = 0; i < liveCount; i += 1) {
+        const s = keepSlots[i];
+        compactQ.set(this.qMatrix.subarray(s * dim, (s + 1) * dim), i * dim);
+        compactScales[i] = this.scales[s];
+      }
+      this.qMatrix = compactQ;
+      this.scales = compactScales;
+    }
+    this.ids = liveIds;
+    this.pos = livePos;
+    this.capacity = liveCount;
+    this._tombstones.clear();
+  }
+
+  removeIds(ids, { maxRatio = 0.05, maxCount = 500 } = {}) {
+    if (!Array.isArray(ids) || !ids.length) return true;
+    for (let i = 0; i < ids.length; i += 1) {
+      const id = ids[i];
+      const slot = this.pos.get(id);
+      if (slot !== undefined) {
+        this.pos.delete(id);
+        this._tombstones.add(slot);
+      }
+    }
+    const total = this.ids.length;
+    const dead = this._tombstones.size;
+    if (dead === 0) return true;
+    if (total === 0 || dead >= total) return false;
+    if (dead > maxCount || (dead / total) > maxRatio) return false;
+    return true;
+  }
+
   _promoteExactToIvf() {
+    this._compactTombstones();
     const count = this.ids.length;
     const dim = this.dim;
     const exactMatrix = this.matrix;
+    if (count === 0 || dim === 0) return;
 
     this.qMatrix = new Int8Array(count * dim);
     this.scales = new Float32Array(count);
@@ -1175,6 +1237,7 @@ export class AdaptiveVectorIndex {
   }
 
   _rebalanceIvf() {
+    this._compactTombstones();
     const count = this.ids.length;
     const dim = this.dim;
     if (count === 0 || dim === 0) return;
@@ -1232,7 +1295,7 @@ export class AdaptiveVectorIndex {
       this.pos.set(id, slot);
       this.incrementalUpdates += 1;
 
-      if (this.ids.length >= Math.ceil(this.annThreshold * PROMOTION_FACTOR)) {
+      if ((this.ids.length - this._tombstones.size) >= Math.ceil(this.annThreshold * PROMOTION_FACTOR)) {
         this._promoteExactToIvf();
       }
       return true;
@@ -1280,14 +1343,16 @@ export class AdaptiveVectorIndex {
 
   search(queryVec, { topK = 60, floor = -1, nProbe = null, exact = false } = {}) {
     const count = this.ids.length;
+    const tombstones = this._tombstones.size > 0 ? this._tombstones : null;
+    const liveCount = tombstones ? count - tombstones.size : count;
     const dim = this.dim;
-    if (count === 0 || dim === 0 || !queryVec || queryVec.length !== dim || topK <= 0) {
+    if (liveCount <= 0 || dim === 0 || !queryVec || queryVec.length !== dim || topK <= 0) {
       this.lastScanned = 0;
       return [];
     }
 
     const q = normalizeUnit(queryVec, dim);
-    const k = Math.min(Math.floor(topK), count);
+    const k = Math.min(Math.floor(topK), liveCount);
     const ids = this.ids;
     const heapSlots = new Int32Array(k);
     const heapScores = new Float64Array(k);
@@ -1310,22 +1375,24 @@ export class AdaptiveVectorIndex {
     if (this.mode === 'exact') {
       const matrix = this.matrix;
       for (let slot = 0, off = 0; slot < count; slot += 1, off += dim) {
+        if (tombstones && tombstones.has(slot)) continue;
         const score = dotFloat32Unrolled(q, 0, matrix, off, dim);
         if (score >= floor && (heapSize < k || score >= heapScores[0])) {
           pushCandidate(slot, score);
         }
       }
-      this.lastScanned = count;
+      this.lastScanned = liveCount;
     } else if (exact === true) {
       const qMatrix = this.qMatrix;
       const scales = this.scales;
       for (let slot = 0, off = 0; slot < count; slot += 1, off += dim) {
+        if (tombstones && tombstones.has(slot)) continue;
         const score = dotInt8Scaled(q, qMatrix, off, dim, scales[slot]);
         if (score >= floor && (heapSize < k || score >= heapScores[0])) {
           pushCandidate(slot, score);
         }
       }
-      this.lastScanned = count;
+      this.lastScanned = liveCount;
     } else {
       const numClusters = this.clusters;
       const centroids = this.centroids;
@@ -1351,9 +1418,10 @@ export class AdaptiveVectorIndex {
       for (let p = 0; p < selectedCount; p += 1) {
         const list = lists[probeClusters[p]];
         const len = list.length;
-        scanned += len;
         for (let i = 0; i < len; i += 1) {
           const slot = list[i];
+          if (tombstones && tombstones.has(slot)) continue;
+          scanned += 1;
           const score = dotInt8Scaled(q, qMatrix, slot * dim, dim, scales[slot]);
           if (score >= floor && (heapSize < k || score >= heapScores[0])) {
             pushCandidate(slot, score);
@@ -1387,5 +1455,9 @@ export class AdaptiveVectorIndex {
       rebuilds: this.rebuilds,
       incrementalUpdates: this.incrementalUpdates,
     };
+  }
+
+  get tombstoneCount() {
+    return this._tombstones.size;
   }
 }

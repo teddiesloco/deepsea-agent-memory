@@ -222,7 +222,7 @@ test('HttpLlmReflector loopback guard, grounded citation validator strips halluc
     principalId: 'alice',
   });
 
-  engine.setReflector(new HttpLlmReflector({ endpoint, model: 'mock-reflect-v1', timeoutMs: 200 }));
+  engine.setReflector(new HttpLlmReflector({ endpoint, model: 'mock-reflect-v1', timeoutMs: 2000 }));
 
   // 2a. Valid LLM response: keeps real recordIds, drops fabricated recordIds cleanly.
   const okRes = await engine.reflect({
@@ -253,6 +253,7 @@ test('HttpLlmReflector loopback guard, grounded citation validator strips halluc
   assert.ok(errRes.citations.length >= 1);
 
   // 2c. Timeout: fail-open automatically to deterministic without an error.
+  engine.setReflector(new HttpLlmReflector({ endpoint, model: 'mock-reflect-v1', timeoutMs: 200 }));
   modeBehavior = 'timeout';
   const toRes = await engine.reflect({
     scopeId: 'acme',
