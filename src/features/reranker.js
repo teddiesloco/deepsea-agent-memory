@@ -1,6 +1,7 @@
 // Fail-open Cross-Encoder reranking + protection of Vietnamese diacritics & identifiers + per-scope circuit breaker.
 // Any network problem, 404 (sidecar only supports embed), timeout or open breaker fails open to the original order (ACLs are never loosened).
 import { invalid, plainError } from '../errors.js';
+import { hasDiacritics } from '../text.js';
 import { accentExactRatio, extractIdentifiers } from './recall.js';
 
 export const RERANK_MODES = Object.freeze(['off', 'auto', 'on']);
@@ -121,6 +122,40 @@ function candidateId(c, idx) {
   return raw !== undefined && raw !== null ? String(raw) : String(idx);
 }
 
+
+/**
+ * Strips pure leading/trailing conversational polite wrappers (Vietnamese & English)
+ * before sending the query to a search-trained Cross-Encoder (e.g. mMARCO),
+ * without mutating the caller's query or altering lexical/diacritic/entity guards.
+ */
+export function cleanQueryForRerank(rawQuery) {
+  const orig = String(rawQuery ?? '').trim();
+  if (orig.length < 12) return orig;
+  let s = orig;
+  // Leading Vietnamese polite vocatives & question lead-ins
+  s = s.replace(
+    /^(?:(?:dạ|vâng|chào|alo|bạn|anh|chị|em|cô|chú)\s+)*(?:ơi|ạ|nhé|nha|với)(?:[\s,.:!-]+|$)/iu,
+    ''
+  );
+  s = s.replace(
+    /^(?:cho\s+(?:em|mình|tôi|anh|chị)\s+hỏi(?:\s+(?:xíu|chút|một\s+chút|nhờ|với))?[\s,.:!-]*)/iu,
+    ''
+  );
+  s = s.replace(/^(?:bên\s+(?:mình|bạn|shop|anh|chị)\s+)/iu, '');
+  // Trailing Vietnamese polite particles
+  s = s.replace(
+    /[\s,]*(?:vậy\s+ạ|vậy\s+(?:bạn|anh|chị|em|shop)|ạ|nhé|nhỉ|nha|vậy)\s*(\??)$/iu,
+    '$1'
+  );
+  // Leading English conversational wrappers
+  s = s.replace(
+    /^(?:(?:hi|hello|hey|excuse\s+me|sorry)[,\s!]+)?(?:could|can|would)\s+you\s+(?:please\s+)?(?:tell|remind|let)\s+(?:me|us)\s+(?:know\s+)?/i,
+    ''
+  );
+  s = s.replace(/^[\s,.:!-]+/, '').trim();
+  return s.length >= 8 ? s : orig;
+}
+
 function truncateDoc(text, maxChars) {
   const s = String(text ?? '');
   return s.length <= maxChars ? s : s.slice(0, maxChars);
@@ -170,10 +205,30 @@ export function blendRerankScores(candidates, rerankResults, config = DEFAULT_RE
   }
 
   let maxBase = 0;
+  let anyCandAccented = false;
   for (let i = 0; i < candidates.length; i += 1) {
     const s = candidateBaseScore(candidates[i]);
     if (s > maxBase) maxBase = s;
+    if (!anyCandAccented && hasDiacritics(candidateText(candidates[i]))) anyCandAccented = true;
   }
+  // When an unaccented Vietnamese query is scored against accented documents, mMARCO cross-encoders
+  // under-score unaccented queries relative to folded lexical/E5 recall; keep balanced base authority.
+  const unaccentedViQuery = Boolean(query) && !hasDiacritics(query) && anyCandAccented;
+  const effAlphaRerank = unaccentedViQuery ? Math.min(cfg.alphaRerank, 0.35) : cfg.alphaRerank;
+  const effAlphaBase = unaccentedViQuery ? Math.max(cfg.alphaBase, 1 - effAlphaRerank) : cfg.alphaBase;
+
+  const rrVals = [...rerankByIdx.values()].sort((a, b) => a - b);
+  const maxRR = rrVals.length ? rrVals[rrVals.length - 1] : 0;
+  const minRR = rrVals.length ? rrVals[0] : 0;
+  const medianRR = rrVals.length ? rrVals[Math.floor((rrVals.length - 1) / 2)] : 0;
+  // Local-cluster competitor baseline (#3 highest score) avoids multi-domain median distortion on unanswerable queries
+  const clusterBaseRR = rrVals.length >= 3 ? rrVals[rrVals.length - 3] : medianRR;
+  const sepRatio = rrVals.length >= 3 && maxRR >= 0.02 && maxRR > minRR + 0.01
+    ? maxRR / Math.max(medianRR, 0.0015)
+    : 1;
+  const relConf = !unaccentedViQuery && sepRatio > 2.2
+    ? Math.min(1, Math.max(0, (Math.log10(sepRatio) - 0.35) / 1.15))
+    : 0;
 
   const wrapped = candidates.map((c, idx) => {
     const text = candidateText(c);
@@ -181,6 +236,13 @@ export function blendRerankScores(candidates, rerankResults, config = DEFAULT_RE
     const baseNorm = maxBase > 0 ? Math.max(0, Math.min(1, baseScore / maxBase)) : 0;
     const calibrated = rerankByIdx.has(idx) ? rerankByIdx.get(idx) : null;
     const rerankNorm = calibrated !== null ? calibrated : 0;
+    const relNorm = relConf > 0 && maxRR > minRR ? (rerankNorm - minRR) / (maxRR - minRR) : 0;
+    const effRerankNorm = relConf > 0
+      ? Math.min(1, rerankNorm + (1 - rerankNorm) * 0.52 * relNorm * relConf)
+      : rerankNorm;
+    const rerankContrast = calibrated !== null && rrVals.length >= 3
+      ? round6(calibrated / Math.max(clusterBaseRR, 0.002))
+      : null;
 
     const accExact = c?.accExact ?? (query ? accentExactRatio(text, query) : null);
     let accentGuard = 0;
@@ -203,7 +265,7 @@ export function blendRerankScores(candidates, rerankResults, config = DEFAULT_RE
       }
     }
 
-    const rawBlended = cfg.alphaRerank * rerankNorm + cfg.alphaBase * baseNorm + accentGuard + idGuard;
+    const rawBlended = effAlphaRerank * effRerankNorm + effAlphaBase * baseNorm + accentGuard + idGuard;
     const blended = round6(Math.max(0.000001, rawBlended));
 
     return {
@@ -211,6 +273,7 @@ export function blendRerankScores(candidates, rerankResults, config = DEFAULT_RE
         ...c,
         score: blended,
         rerankScore: calibrated,
+        ...(rerankContrast !== null ? { rerankContrast } : {}),
       },
       score: blended,
       trust: candidateTrust(c),
@@ -501,10 +564,11 @@ export const rerankerMethods = {
     let timer = null;
 
     try {
+      const rerankQuery = this.rerankFn ? query : cleanQueryForRerank(query);
       const callPromise = Promise.resolve().then(() => (
         this.rerankFn
-          ? this.rerankFn(query, docs, { scopeId, timeoutMs: cfg.timeoutMs })
-          : this.encoder.rerank(query, docs)
+          ? this.rerankFn(rerankQuery, docs, { scopeId, timeoutMs: cfg.timeoutMs })
+          : this.encoder.rerank(rerankQuery, docs)
       ));
       // Prevent UnhandledPromiseRejection if the timeout wins before the network call finishes
       callPromise.catch(() => null);

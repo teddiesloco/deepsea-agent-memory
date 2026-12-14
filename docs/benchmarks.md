@@ -254,3 +254,59 @@ Command: `DEEPSEA_ENCODER_URL=http://127.0.0.1:8091 node bench/run.mjs --suite l
 | single_hop / BM25 | 32.7% | 56.5% | 63.5% | 0.427 | 0.0% | n/a | 0.7 | 1.8 |
 | temporal / DeepSea (n=320) | 50.6% | 69.1% | 74.7% | 0.588 | 3.8% | n/a | 35.0 | 56.2 |
 | temporal / BM25 | 29.4% | 58.1% | 65.0% | 0.416 | 0.0% | n/a | 0.6 | 1.8 |
+## V6.2 Evidence-Gate, Retrieval & End-to-End QA Upgrade
+
+Upgrades included in this release (zero external dependencies, zero schema changes, `@policy_dataset_tuning: forbidden`):
+- Bounded Damerau-Levenshtein OOV typo/transposition rescue + strict entity/numeric/polarity/absent-property evidence gate, with lazy `WeakMap` candidate metadata and Phase 3 SQLite query-plan / O(1) `ivf-int8` tombstone optimizations (`deepsea bench --chunks 2000 --queries 200 --concurrency 8`: `p50 198.56-250.45 ms / p95 243.81-402.26 ms` vs `313.5 / 422.7 ms` baseline on ARM64 Neoverse-N1).
+- Lightweight ASCII English morphological stemmer (`s:<stem>` secondary posting, zero interference with Vietnamese diacritics).
+- Conversational wrapper normalization (`cleanQueryForRerank`) + relative-plus-absolute cross-encoder score calibration with `#3` cluster contrast and unaccented Vietnamese protection.
+- Semantic dedup preservation for distinct-source dated policy updates, post-rerank recency/update tie-breaking, and multi-chunk source diversification in `rerankWithMMR`.
+
+### 1. Core Retrieval Benchmarks (`0-LLM` at ingest & query)
+
+#### Offline (`hashing`, ARM64 `Neoverse-N1`, `node v22.23.5`)
+
+| Suite | System | hit@1 | hit@5 | hit@10 | MRR@10 | abstain (ans.) | correct abstain (unans.) | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| `vi-sme-v1` | DeepSea V6.2 | **82.0%** | **90.2%** | **91.4%** | **0.853** | **7.1%** | **31.8%** | 12.4 | 28.7 |
+| `vi-sme-v1` | BM25 | 76.1% | 93.7% | 96.9% | 0.843 | 0.0% | 0.0% | 0.1 | 0.2 |
+| `locomo10` (turn) | DeepSea V6.2 | **36.1%** | **56.7%** | **65.0%** | **0.452** | **7.6%** | **10.8%** | 16.9 | 27.5 |
+| `locomo10` (turn) | BM25 | 27.2% | 50.6% | 58.4% | 0.370 | 0.0% | 0.0% | 0.6 | 0.9 |
+
+#### Neural E5 (`intfloat/multilingual-e5-small`) & Cross-Encoder (`mmarco-mMiniLMv2-L12-H384-v1`)
+
+| Suite & Config | CPU | hit@1 | hit@5 | hit@10 | MRR@10 | abstain (ans.) | correct abstain (unans.) | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| `vi-sme-v1` E5 (`rerank=off`) | x86_64 Xeon AVX-512 | **85.5%** | **94.5%** | **95.3%** | **0.896** | 4.3% | **25.8%** | 190.7 | 292.1 |
+| `vi-sme-v1` E5+Rerank (`topK=10`) | x86_64 Xeon AVX-512 | **91.4%** | **94.5%** | **94.5%** | **0.928** | 5.1% | 34.8% | — | — |
+| `vi-sme-v1` E5+Rerank (`topK=10`) | ARM64 Neoverse-N1 | **89.8%** | **94.5%** | **94.5%** | **0.919** | 5.5% | **39.4%** | **211.5** | 448.9 |
+| `locomo10` (turn) E5 (`rerank=off`) | ARM64 Neoverse-N1 | **40.8%** | **64.3%** | **71.9%** | **0.508** | 3.3% | 4.7% | **33.7** | **50.8** |
+
+#### Session-Granularity Retrieval & Context Compression (`0-LLM`)
+
+| Suite & Mode | n | Hit@1 | Hit@5 | Hit@10 | AllGold@10 | MRR@10 | Abstain (ans./unans.) | Haystack -> Ret Tok | Token Saved | p50 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `locomo-session` Offline (strict) | 1,978 | 64.2% | 88.1% | 92.2% | 83.2% | 0.743 | 3.3% / 4.5% | 24,068 -> 1,701 | **92.9%** | 105.3 |
+| `locomo-session` E5 (strict) | 1,978 | 69.0% | 90.5% | 93.7% | 85.3% | 0.782 | 2.4% / 3.6% | 24,068 -> 1,708 | **92.9%** | 204.1 |
+| `locomo-session` E5 (RAG, `allowAbstain: false`) | 1,978 | **71.7%** | **92.8%** | **96.3%** | **87.8%** | **0.806** | 0.0% / 0.0% | 24,068 -> 1,745 | **92.8%** | **41.9** |
+| `locomo-session` E5+Rerank `topK=10` (strict) | 1,978 | **73.8%** | **90.8%** | **93.1%** | **85.0%** | **0.812** | 4.2% / 4.9% | 24,068 -> 1,662 | **93.1%** | 1091.1 |
+| `locomo-session` BM25 baseline | 1,978 | 62.3% | 87.5% | 94.7% | 83.6% | 0.733 | 0.0% / 0.0% | 24,068 -> n/a | — | 0.1 |
+| `LongMemEval-S` Offline Strict (full 500) | 500 | 73.6% | 79.8% | 80.8% | 75.5% | 0.765 | 18.3% / **43.3%** | 125,159 -> 1,516 | **98.8%** | 383.5 |
+| `LongMemEval-S` Offline RAG (full 500) | 500 | **82.8%** | **94.9%** | **97.7%** | **88.7%** | **0.882** | 0.0% / 0.0% | 125,159 -> 1,927 | **98.5%** | **108.8** |
+| `LongMemEval-S` BM25 baseline (full 500) | 500 | 86.8% | 96.8% | 98.1% | 90.2% | 0.909 | 0.0% / 0.0% | 125,159 -> n/a | — | 0.5 |
+
+`LongMemEval-S` full 500/500 Offline RAG by category: `knowledge-update` (`100.0%` Hit@5/10, MRR `0.970`), `single-session-user` (`100.0%` Hit@10/AllGold@10), `single-session-assistant` (`98.2%` Hit@5/10), `multi-session` (`98.4%` Hit@10), `single-session-preference` (`96.7%` Hit@10), `temporal-reasoning` (`94.5%` Hit@10).
+
+### 2. End-to-End QA + Cross-Family LLM-Judge (`0-LLM` ingest + 2-Stage `recall -> openEvidence`)
+
+All E2E QA runs use strictly separated cross-family judges (Reader model family != Judge model family) and zero LLM calls during ingestion.
+
+| Benchmark & Retrieval Tier | Questions | Reader LLM | Cross-Family Judge | Context Saved | Overall E2E QA | Answerable | Abstention / Adv | Key Categories |
+|---|---|---|---|---|---|---|---|---|
+| **LoCoMo Full** (E5 RAG + `openEvidence` top-8) | **1,986 / 1,986** | `gpt-6.1-terra` | `claude-haiku-5.5` | **72.0%** (`23.3K -> 6.5K`) | **78.80%** | 77.60% | **82.96%** | `single_hop 88.1%`, `temporal 76.3%`, `multi_hop 56.7%`, `open_domain 51.0%` |
+| **LongMemEval-S Full** (Offline RAG + `openEvidence` top-5) | **497 / 500** (`3` empty*) | `claude-haiku-5.5` | `llama-3.3-70b-instruct` | **89.2%** (`125.2K -> 13.5K`) | **76.66%** (*76.20% / 500) | 75.59% | **93.33%** | `assistant 98.2%`, `user 89.1%`, `update 87.5%`, `temporal 76.6%`, `pref 66.7%`, `multi 52.1%` |
+| **LoCoMo Stratified 100** (20 x 5 cats, E5 + `openEvidence` top-8) | 96 / 100 | `deepseek-v4.1-flash` | `gpt-6.1-terra` | 64.2% | **82.29%** | 78.95% | **95.00%** | `single_hop 95.0%`, `temporal 88.9%`, `open_domain 80.0%` |
+| **LoCoMo Stratified 100** (20 x 5 cats, E5 + `openEvidence` top-8) | 95 / 100 | `claude-haiku-5.5` | `gpt-6.1-terra` | 64.2% | **76.84%** | 73.33% | **90.00%** | `single_hop 85.0%`, `temporal 76.5%`, `open_domain 70.0%`, `multi_hop 61.1%` |
+| **LongMemEval-S Stratified 60** (Offline + `openEvidence` top-5) | 60 / 60 | `deepseek-v4.1-flash` | `claude-haiku-5.5` | **89.1%** | **70.00%** | 62.50% | **100.00%** | `user 100.0%`, `abstention 100.0%`, `temporal 75.0%` |
+
+*On `LongMemEval-S` full 500, 3 ultra-long `temporal-reasoning` prompts returned empty completions from the reader API; both the scored denominator (`381/497 = 76.66%`) and conservative full-500 denominator (`381/500 = 76.20%`) are reported.

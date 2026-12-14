@@ -210,6 +210,30 @@ export class DeepseaMemoryEngine {
     for (const k of [...this.vectorCache.keys()]) if (k === scopeId || k.startsWith(`${scopeId}\0`)) this.vectorCache.delete(k);
   }
 
+  tombstoneVectorCache(scopeId, ids, revBefore, revAfter) {
+    if (!this.vectorCache || !Array.isArray(ids) || !ids.length) return;
+    for (const k of [...this.vectorCache.keys()]) {
+      if (k !== scopeId && !k.startsWith(`${scopeId}\0`)) continue;
+      const entry = this.vectorCache.get(k);
+      const beforeTombs = entry?.ann?.tombstoneCount ?? 0;
+      if (
+        entry
+        && entry.mode === 'ivf-int8'
+        && entry.ann
+        && typeof entry.ann.removeIds === 'function'
+        && entry.invRev === revBefore
+        && entry.ann.removeIds(ids)
+      ) {
+        entry.invRev = revAfter;
+        if ((entry.ann.tombstoneCount ?? 0) > beforeTombs) {
+          entry.incrementalUpdates = (entry.incrementalUpdates || 0) + 1;
+        }
+      } else {
+        this.vectorCache.delete(k);
+      }
+    }
+  }
+
   bumpVersion(scopeId, { invalidateVectors = false } = {}) {
     this.db.prepare('UPDATE scope_data_versions SET version = version + 1, updated_at = ? WHERE scope_id = ?').run(this.now(), scopeId);
     if (invalidateVectors) this.clearVectorCache(scopeId);

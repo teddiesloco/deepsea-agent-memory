@@ -174,6 +174,81 @@ export function ngrams(s, max = 3) {
   return [...out];
 }
 
+
+const EN_IRREGULAR_STEMS = Object.freeze({
+  went: 'go', goes: 'go', going: 'go', gone: 'go',
+  bought: 'buy', buying: 'buy', buys: 'buy',
+  taught: 'teach', caught: 'catch', brought: 'bring', thought: 'think', fought: 'fight',
+  wrote: 'writ', written: 'writ', writing: 'writ', writes: 'writ', write: 'writ',
+  spoke: 'speak', spoken: 'speak', chose: 'choos', chosen: 'choos',
+  drove: 'driv', driven: 'driv', took: 'tak', taken: 'tak',
+  gave: 'giv', given: 'giv', saw: 'see', seen: 'see',
+  knew: 'know', known: 'know', grew: 'grow', grown: 'grow',
+  flew: 'fly', flown: 'fly', drew: 'draw', drawn: 'draw',
+  ran: 'run', running: 'run', swam: 'swim', swimming: 'swim',
+  sang: 'sing', sung: 'sing', began: 'begin', begun: 'begin',
+  drank: 'drink', drunk: 'drink', ate: 'eat', eaten: 'eat',
+  felt: 'feel', kept: 'keep', slept: 'sleep', left: 'leav',
+  met: 'meet', paid: 'pay', said: 'say', sold: 'sell', told: 'tell',
+  sent: 'send', spent: 'spend', built: 'build', held: 'hold',
+  found: 'find', heard: 'hear', made: 'mak', lost: 'los', won: 'win',
+  children: 'child', people: 'person', men: 'man', women: 'woman',
+  mice: 'mouse', feet: 'foot', teeth: 'tooth', geese: 'goose',
+  studied: 'study', studies: 'study', studying: 'study',
+  married: 'marry', marries: 'marry', marrying: 'marry',
+  tried: 'try', tries: 'try', trying: 'try',
+  carried: 'carry', carries: 'carry', carrying: 'carry',
+  hobbies: 'hobby', countries: 'country', cities: 'city', families: 'family',
+  activities: 'activity', stories: 'story', memories: 'memory', parties: 'party',
+});
+
+const EN_ASCII_WORD_RE = /^[a-z]{4,}$/;
+
+/**
+ * Lightweight zero-dependency English morphological stemmer for pure ASCII tokens (>=4 chars).
+ * Never runs on Vietnamese diacritic words and never collides with Vietnamese final consonants.
+ */
+export function enStem(folded) {
+  if (!folded || !EN_ASCII_WORD_RE.test(folded)) return folded;
+  if (Object.prototype.hasOwnProperty.call(EN_IRREGULAR_STEMS, folded)) {
+    return EN_IRREGULAR_STEMS[folded];
+  }
+  let w = folded;
+  if (w.length >= 5 && w.endsWith('ies')) {
+    return w.slice(0, -3) + 'y';
+  }
+  if (w.length >= 5 && w.endsWith('ied')) {
+    return w.slice(0, -3) + 'y';
+  }
+  if (w.length >= 5 && /(?:ches|shes|sses|xes|zes|oes)$/.test(w)) {
+    w = w.slice(0, -2);
+  } else if (w.length >= 4 && w.endsWith('s') && !/(?:ss|us|is|os)$/.test(w)) {
+    w = w.slice(0, -1);
+  }
+  if (w.length >= 6 && w.endsWith('ing')) {
+    let stem = w.slice(0, -3);
+    if (stem.length >= 4 && stem[stem.length - 1] === stem[stem.length - 2] && !/[lsz]$/.test(stem)) {
+      stem = stem.slice(0, -1);
+    }
+    if (stem.length >= 3) w = stem;
+  } else if (w.length >= 5 && w.endsWith('ed')) {
+    let stem = w.slice(0, -2);
+    if (stem.length >= 4 && stem[stem.length - 1] === stem[stem.length - 2] && !/[lsz]$/.test(stem)) {
+      stem = stem.slice(0, -1);
+    }
+    if (stem.length >= 3) w = stem;
+  } else if (w.length >= 8 && w.endsWith('ation')) {
+    w = w.slice(0, -5);
+  } else if (w.length >= 7 && w.endsWith('tion')) {
+    w = w.slice(0, -3);
+  }
+  // Normalize silent trailing -e (e.g. hike/hiked/hiking -> hik, bake/baked/baking -> bak, house/houses -> hous)
+  if (w.length >= 4 && w.endsWith('e') && /[bcdfghjkmnprstvwxz]e$/.test(w)) {
+    w = w.slice(0, -1);
+  }
+  return w.length >= 3 ? w : folded;
+}
+
 export function escapeXml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

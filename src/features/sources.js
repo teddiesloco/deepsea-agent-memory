@@ -2,7 +2,7 @@
 import { assertNoSensitive, assertPure } from '../purity_gate.js';
 import { codeOf, invalid, memoryError, plainError } from '../errors.js';
 import { randomId } from '../crypto.js';
-import { extractEntities, layerChunks, tokenize } from '../text.js';
+import { enStem, extractEntities, layerChunks, tokenize } from '../text.js';
 import { resolveEventDate } from '../ports/fact_anchor_resolver.js';
 import { dayStart } from '../time_window.js';
 import { checkId, checkText, clampLimit, toMs } from '../util.js';
@@ -35,6 +35,16 @@ function getSourceStmts(db) {
 
 function inferFallbackEventDateMs(text, tzHours) {
   const s = String(text ?? '');
+  const ymdSlash = s.match(/(?:^|\[|\s)(\d{4})\/(\d{1,2})\/(\d{1,2})(?=\b|\s|\])/);
+  if (ymdSlash) {
+    const y = Number(ymdSlash[1]);
+    const m = Number(ymdSlash[2]);
+    const d = Number(ymdSlash[3]);
+    if (y >= 1970 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      const ms = dayStart(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, tzHours);
+      if (ms !== null) return ms;
+    }
+  }
   const my = s.match(/\bth[aá]ng\s+(\d{1,2})\s*(?:\/|-|n[aă]m\s*)\s*(\d{4})\b/iu);
   if (my) {
     const m = Number(my[1]);
@@ -269,6 +279,14 @@ export const sourceMethods = {
         const prevE = counts.get(e);
         if (prevE) prevE.n += 1;
         else counts.set(e, { exact: 1, n: 1 });
+      } else if (tok.folded.length >= 4) {
+        const stem = enStem(tok.folded);
+        if (stem && stem !== tok.folded) {
+          const sk = `s:${stem}`;
+          const prevS = counts.get(sk);
+          if (prevS) prevS.n += 1;
+          else counts.set(sk, { exact: 0, n: 1 });
+        }
       }
     }
     const stmts = getSourceStmts(this.db);
@@ -307,12 +325,18 @@ export const sourceMethods = {
   unindexRecords(scopeId, ids, column) {
     const t = this.now();
     const col = column === 'superseded_at' ? 'superseded_at' : 'retracted_at';
+    const useInvEpoch = ids.length > 0 && this.db.dialect !== 'postgres';
+    const revStmt = useInvEpoch
+      ? this.db.prepare("SELECT rev FROM deepsea_sync_epochs WHERE scope_id = ? AND domain = 'vec_invalidate'")
+      : null;
+    const revBefore = revStmt ? (revStmt.get(scopeId)?.rev ?? 0) : 0;
     for (const id of ids) {
       this.db.prepare(`UPDATE memory_records SET ${col} = ?, updated_at = ? WHERE id = ? AND scope_id = ?`).run(t, t, id, scopeId);
       this.db.prepare('DELETE FROM ts_keys WHERE record_id = ?').run(id);
       this.db.prepare('DELETE FROM entity_facts WHERE record_id = ?').run(id);
       this.db.prepare('UPDATE vectors SET invalid_at = ?, updated_at = ? WHERE record_id = ? AND invalid_at IS NULL').run(t, t, id);
     }
+    const revAfter = revStmt ? (revStmt.get(scopeId)?.rev ?? 0) : 0;
     if (ids.length && typeof this.unindexRecordGraph === 'function') this.unindexRecordGraph(scopeId, ids);
     if (ids.length && this.vectorBackend && typeof this.vectorBackend.invalidate === 'function') {
       const idsCopy = [...ids];
@@ -326,7 +350,18 @@ export const sourceMethods = {
       if (typeof this.afterCommit === 'function') this.afterCommit(runInvalidate);
       else runInvalidate();
     }
-    if (ids.length && typeof this.clearVectorCache === 'function') this.clearVectorCache(scopeId);
+    if (ids.length) {
+      const idsCopy = [...ids];
+      const runCacheUpdate = () => {
+        if (useInvEpoch && typeof this.tombstoneVectorCache === 'function') {
+          this.tombstoneVectorCache(scopeId, idsCopy, revBefore, revAfter);
+        } else if (typeof this.clearVectorCache === 'function') {
+          this.clearVectorCache(scopeId);
+        }
+      };
+      if (typeof this.afterCommit === 'function') this.afterCommit(runCacheUpdate);
+      else runCacheUpdate();
+    }
   },
 
   /**
@@ -673,11 +708,11 @@ export const sourceMethods = {
         const qm = batch.map(() => '?').join(',');
         stmt = this.db.prepare(`SELECT m.*, s.retracted_at AS source_retracted, s.kind AS source_kind FROM memory_records m
           JOIN sources s ON s.scope_id = m.scope_id AND s.source_id = m.source_id
-          WHERE m.scope_id = ? AND m.id IN (${qm})
+          WHERE m.id IN (${qm}) AND COALESCE(m.scope_id, '') = ?
             AND m.retracted_at IS NULL AND m.superseded_at IS NULL AND s.retracted_at IS NULL`);
         if (stmts.loadBySize.size < 128) stmts.loadBySize.set(batch.length, stmt);
       }
-      const rows = stmt.all(scopeId, ...batch);
+      const rows = stmt.all(...batch, scopeId);
       for (const r of rows) byId.set(r.id, r);
     }
     const out = [];

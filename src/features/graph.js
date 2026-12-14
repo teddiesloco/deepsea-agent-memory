@@ -695,10 +695,10 @@ export const graphMethods = {
         const allowedSeeds = this.db.prepare(
           `SELECT m.id FROM memory_records m
            LEFT JOIN sources s ON s.scope_id = m.scope_id AND s.source_id = m.source_id
-           WHERE m.scope_id = ? AND m.id IN (${qmarks(topSeeds.length)})
+           WHERE m.id IN (${qmarks(topSeeds.length)}) AND COALESCE(m.scope_id, '') = ?
              AND m.retracted_at IS NULL AND m.superseded_at IS NULL AND s.retracted_at IS NULL
              AND (? = 1 OR ((m.channel_type IS NULL OR m.channel_type != 'private') AND (s.channel_type IS NULL OR s.channel_type != 'private')))`,
-        ).all(scopeId, ...topSeeds, allowPrivate).map((r) => r.id);
+        ).all(...topSeeds, scopeId, allowPrivate).map((r) => r.id);
 
         const gStmts = getGraphStmts(this.db);
         for (const sid of allowedSeeds) {
@@ -735,13 +735,13 @@ export const graphMethods = {
           stmt = this.db.prepare(
             `SELECT m.id FROM memory_records m
              LEFT JOIN sources s ON s.scope_id = m.scope_id AND s.source_id = m.source_id
-             WHERE m.scope_id = ? AND m.id IN (${qmarks(batch.length)})
+             WHERE m.id IN (${qmarks(batch.length)}) AND COALESCE(m.scope_id, '') = ?
                AND m.retracted_at IS NULL AND m.superseded_at IS NULL AND s.retracted_at IS NULL
                AND (? = 1 OR ((m.channel_type IS NULL OR m.channel_type != 'private') AND (s.channel_type IS NULL OR s.channel_type != 'private')))`,
           );
           if (gStmts.visBySize.size < 128) gStmts.visBySize.set(batch.length, stmt);
         }
-        const rows = stmt.all(scopeId, ...batch, allowPrivate);
+        const rows = stmt.all(...batch, scopeId, allowPrivate);
         for (const r of rows) visCache.set(r.id, true);
       }
     };
