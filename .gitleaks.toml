@@ -1,0 +1,10 @@
+title = "DeepSea Memory gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documentation placeholder values used in curl examples"
+regexes = [
+  '''^dev-token$''',
+]

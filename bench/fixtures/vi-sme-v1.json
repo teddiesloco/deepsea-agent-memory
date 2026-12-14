@@ -1,0 +1,2818 @@
+{
+  "name": "vi-sme-v1",
+  "description": "Synthetic Vietnamese small-business retrieval suite (fictional homestay, motorbike rental, accounting service, local shop). CC0-1.0.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "documents": [
+    {
+      "id": "hs-01",
+      "text": "Nhà Gió Homestay có 8 phòng: 5 phòng đôi và 3 phòng gia đình cho 4 người, cách bãi biển khoảng 300 mét."
+    },
+    {
+      "id": "hs-02",
+      "text": "Giờ nhận phòng tại Nhà Gió Homestay là 14:00, giờ trả phòng là 12:00 trưa. Khách muốn nhận phòng sớm vui lòng báo trước ít nhất một ngày."
+    },
+    {
+      "id": "hs-03",
+      "text": "Bảng giá phòng Nhà Gió Homestay năm 2026 (ban hành ngày 05/01/2026): phòng đôi 550.000đ/đêm, phòng gia đình 900.000đ/đêm, đã gồm bữa sáng."
+    },
+    {
+      "id": "hs-04",
+      "text": "Thông báo ngày 20/09/2026: từ ngày 01/10/2026 giá phòng đôi của Nhà Gió Homestay điều chỉnh thành 620.000đ/đêm, phòng gia đình thành 980.000đ/đêm. Bữa sáng vẫn miễn phí."
+    },
+    {
+      "id": "hs-05",
+      "text": "Chính sách hủy phòng: hủy trước 7 ngày trở lên được hoàn 100% tiền cọc; hủy trong vòng 3 đến 6 ngày trước ngày đến được hoàn 50%; hủy dưới 3 ngày không hoàn cọc."
+    },
+    {
+      "id": "hs-06",
+      "text": "Khi đặt phòng, khách đặt cọc 30% tổng tiền qua chuyển khoản. Phần còn lại thanh toán lúc nhận phòng bằng tiền mặt hoặc chuyển khoản."
+    },
+    {
+      "id": "hs-07",
+      "text": "Bữa sáng phục vụ từ 6:30 đến 9:00 tại sân vườn tầng trệt, gồm bánh mì ốp la, phở hoặc cháo hải sản tùy ngày."
+    },
+    {
+      "id": "hs-08",
+      "text": "Homestay nhận thú cưng nhỏ dưới 10kg với phụ phí 100.000đ/đêm. Chó mèo không được lên giường và không vào khu bếp chung."
+    },
+    {
+      "id": "hs-09",
+      "text": "Wifi miễn phí tốc độ 100Mbps phủ toàn bộ homestay; thông tin kết nối ghi trên thẻ phòng."
+    },
+    {
+      "id": "hs-10",
+      "text": "Combo 3 ngày 2 đêm cho 2 người giá 1.690.000đ, gồm 2 đêm phòng đôi, 2 bữa sáng, 1 bữa tối hải sản và 1 ngày thuê xe máy."
+    },
+    {
+      "id": "hs-11",
+      "text": "Combo 4 ngày 3 đêm cho gia đình giá 3.950.000đ, tối đa 4 người, gồm phòng gia đình, bữa sáng mỗi ngày và tour lặn ngắm san hô nửa ngày."
+    },
+    {
+      "id": "hs-12",
+      "text": "Khách lưu trú từ 5 đêm trở lên được giảm 10% tiền phòng. Ưu đãi không áp dụng dịp Tết Nguyên đán và kỳ nghỉ lễ 30/4 - 1/5."
+    },
+    {
+      "id": "hs-13",
+      "text": "Dịp Tết Nguyên đán 2027, từ ngày 05/02 đến 12/02/2027, giá phòng phụ thu 40% và khách phải đặt tối thiểu 2 đêm."
+    },
+    {
+      "id": "hs-14",
+      "text": "Giờ yên tĩnh tại homestay từ 22:00 đến 6:00 sáng; khách vui lòng không mở nhạc lớn hay tụ tập ồn ào trong khung giờ này."
+    },
+    {
+      "id": "hs-15",
+      "text": "Homestay có dịch vụ giặt ủi tính theo ký, giá 30.000đ/kg, trả đồ sau 24 giờ."
+    },
+    {
+      "id": "hs-16",
+      "text": "Bãi đỗ xe máy miễn phí ngay trong sân homestay. Ô tô đỗ tại bãi công cộng cách 150 mét, phí 30.000đ/lượt."
+    },
+    {
+      "id": "hs-17",
+      "text": "Lễ tân trực từ 7:00 đến 22:00. Ngoài giờ này khách gọi số trực đêm ghi ở quầy lễ tân để được bảo vệ hỗ trợ."
+    },
+    {
+      "id": "hs-18",
+      "text": "Thông báo ngày 10/06/2026: homestay tạm ngưng phục vụ bữa tối hải sản từ ngày 15/06 đến 30/06/2026 để sửa chữa bếp."
+    },
+    {
+      "id": "hs-19",
+      "text": "Trẻ em dưới 6 tuổi ở miễn phí khi ngủ chung giường với bố mẹ. Trẻ từ 6 đến 11 tuổi phụ thu 100.000đ/đêm, đã gồm ăn sáng."
+    },
+    {
+      "id": "hs-20",
+      "text": "Thông báo ngày 02/02/2026: cổng homestay đóng lúc 23:00 mỗi đêm."
+    },
+    {
+      "id": "hs-21",
+      "text": "Thông báo ngày 01/08/2026: từ nay cổng homestay đóng lúc 23:30. Khách về muộn hơn bấm chuông gọi bảo vệ mở cổng."
+    },
+    {
+      "id": "hs-22",
+      "text": "Tour lặn ngắm san hô nửa ngày giá 350.000đ/người, khởi hành lúc 7:30 sáng, gồm thuyền, kính lặn, áo phao và nước uống."
+    },
+    {
+      "id": "hs-23",
+      "text": "Homestay đón khách tại cảng tàu bằng xe điện miễn phí cho các đặt phòng từ 2 đêm trở lên."
+    },
+    {
+      "id": "hs-24",
+      "text": "Bữa tối hải sản tại homestay (bảng giá tháng 01/2026): 250.000đ/người, gồm mực nướng, cá hấp và canh chua."
+    },
+    {
+      "id": "hs-25",
+      "text": "Thông báo ngày 25/06/2026: từ ngày 01/07/2026 bữa tối hải sản tại homestay có giá 280.000đ/người do giá hải sản tăng."
+    },
+    {
+      "id": "xm-01",
+      "text": "Xe Máy Hải Âu cho thuê xe số Wave Alpha, xe tay ga Vision và xe tay ga Air Blade."
+    },
+    {
+      "id": "xm-02",
+      "text": "Bảng giá thuê xe ngày 01/01/2026 của Xe Máy Hải Âu: xe số 120.000đ/ngày, Vision 150.000đ/ngày, Air Blade 180.000đ/ngày."
+    },
+    {
+      "id": "xm-03",
+      "text": "Thông báo ngày 15/07/2026: từ ngày 01/08/2026 giá thuê Vision tăng lên 170.000đ/ngày và Air Blade 200.000đ/ngày; xe số giữ nguyên 120.000đ/ngày."
+    },
+    {
+      "id": "xm-04",
+      "text": "Thủ tục thuê xe: khách để lại căn cước công dân hoặc hộ chiếu bản gốc và ký hợp đồng thuê; trả xe xong tiệm hoàn lại giấy tờ."
+    },
+    {
+      "id": "xm-05",
+      "text": "Khách cần có bằng lái xe hạng A1 trở lên để thuê xe, áp dụng cho cả xe số và xe tay ga."
+    },
+    {
+      "id": "xm-06",
+      "text": "Giá thuê xe đã bao gồm 2 mũ bảo hiểm và 2 áo mưa. Xăng khách tự đổ; xe giao cho khách có sẵn khoảng 1 lít xăng."
+    },
+    {
+      "id": "xm-07",
+      "text": "Thuê từ 7 ngày trở lên được tính giá tuần, giảm 15% so với giá thuê theo ngày."
+    },
+    {
+      "id": "xm-08",
+      "text": "Tiệm thuê xe Hải Âu mở cửa từ 6:30 đến 21:00 hằng ngày, kể cả chủ nhật và ngày lễ thường."
+    },
+    {
+      "id": "xm-09",
+      "text": "Giao xe tận nơi miễn phí trong bán kính 3 km; xa hơn tính phí 10.000đ cho mỗi km vượt."
+    },
+    {
+      "id": "xm-10",
+      "text": "Trả xe trễ dưới 2 giờ không tính phí; trễ từ 2 đến 6 giờ tính thêm nửa ngày; trễ quá 6 giờ tính thêm một ngày."
+    },
+    {
+      "id": "xm-11",
+      "text": "Nếu xe hỏng dọc đường, khách gọi hotline cứu hộ của tiệm để được thay xe khác trong vòng 60 phút trong khu vực đảo."
+    },
+    {
+      "id": "xm-12",
+      "text": "Khách làm hư hỏng xe chịu chi phí sửa chữa theo giá của garage đối tác. Nếu mất xe, khách bồi thường theo giá trị xe ghi trong hợp đồng."
+    },
+    {
+      "id": "xm-13",
+      "text": "Thông báo ngày 25/11/2026: tiệm thuê xe nghỉ ngày 01/01/2027 (Tết Dương lịch); khách có lịch trả xe ngày này vui lòng trả vào ngày 02/01/2027."
+    },
+    {
+      "id": "xm-14",
+      "text": "Xe được bảo dưỡng mỗi 1.500 km hoặc mỗi 2 tháng, gồm thay nhớt và kiểm tra phanh."
+    },
+    {
+      "id": "xm-15",
+      "text": "Mỗi xe không chở quá 2 người. Không chạy xe lên khu vực ngọn hải đăng sau 18:00 vì đường dốc và thiếu đèn."
+    },
+    {
+      "id": "xm-16",
+      "text": "Quy định đặt cọc tháng 01/2026: mỗi xe thuê đặt cọc 500.000đ, hoàn lại khi trả xe."
+    },
+    {
+      "id": "xm-17",
+      "text": "Thông báo ngày 20/08/2026: từ ngày 01/09/2026 tiền cọc thuê xe tăng lên 1.000.000đ mỗi xe, hoàn lại đầy đủ khi trả xe."
+    },
+    {
+      "id": "xm-18",
+      "text": "Tiền thuê xe thanh toán bằng tiền mặt, chuyển khoản hoặc ví điện tử; tiệm không nhận thẻ tín dụng."
+    },
+    {
+      "id": "xm-19",
+      "text": "Khách đang lưu trú tại Nhà Gió Homestay được giảm 10% tiền thuê xe khi xuất trình thẻ phòng."
+    },
+    {
+      "id": "kt-01",
+      "text": "Kế Toán Minh An cung cấp dịch vụ kế toán trọn gói, báo cáo thuế, quyết toán cuối năm và đăng ký thành lập hộ kinh doanh."
+    },
+    {
+      "id": "kt-02",
+      "text": "Bảng phí năm 2026 của Kế Toán Minh An (ban hành ngày 02/01/2026): kế toán trọn gói cho doanh nghiệp dưới 10 nhân viên 1.500.000đ/tháng; hộ kinh doanh 500.000đ/tháng."
+    },
+    {
+      "id": "kt-03",
+      "text": "Thông báo ngày 01/11/2026 của Kế Toán Minh An: từ ngày 01/01/2027 phí kế toán trọn gói cho doanh nghiệp dưới 10 nhân viên là 1.800.000đ/tháng; hộ kinh doanh 600.000đ/tháng."
+    },
+    {
+      "id": "kt-04",
+      "text": "Quy định ngày 10/01/2026: khách gửi hóa đơn, chứng từ của tháng trước cho Minh An chậm nhất ngày 10 hằng tháng, qua email hoặc nhóm chat công việc."
+    },
+    {
+      "id": "kt-05",
+      "text": "Hạn nộp tờ khai thuế GTGT theo quý là ngày cuối cùng của tháng đầu quý sau. Minh An nhắc khách trước hạn 10 ngày."
+    },
+    {
+      "id": "kt-06",
+      "text": "Quyết toán thuế thu nhập doanh nghiệp năm: phí 3.000.000đ cho doanh nghiệp dưới 10 nhân viên, hoàn thành trong 15 ngày làm việc sau khi nhận đủ chứng từ."
+    },
+    {
+      "id": "kt-07",
+      "text": "Dịch vụ đăng ký hộ kinh doanh trọn gói giá 1.200.000đ, thời gian xử lý 5 ngày làm việc, đã gồm lệ phí nhà nước."
+    },
+    {
+      "id": "kt-08",
+      "text": "Văn phòng Kế Toán Minh An làm việc thứ Hai đến thứ Sáu từ 8:00 đến 17:30, thứ Bảy từ 8:00 đến 11:30, nghỉ chủ nhật."
+    },
+    {
+      "id": "kt-09",
+      "text": "Nhân sự Minh An: chị Hạnh là kế toán trưởng, phụ trách duyệt báo cáo; anh Khoa phụ trách hồ sơ thuế; bạn Vy tiếp nhận chứng từ của khách."
+    },
+    {
+      "id": "kt-10",
+      "text": "Hợp đồng dịch vụ kế toán ký tối thiểu 6 tháng. Khách muốn chấm dứt hợp đồng phải báo trước 30 ngày."
+    },
+    {
+      "id": "kt-11",
+      "text": "Ưu đãi: khách ký hợp đồng kế toán 12 tháng và thanh toán trước được tặng thêm 1 tháng phí dịch vụ."
+    },
+    {
+      "id": "kt-12",
+      "text": "Minh An nhận rà soát và làm lại sổ sách các năm cũ với phí 2.000.000đ cho mỗi năm tài chính."
+    },
+    {
+      "id": "kt-13",
+      "text": "Lịch nghỉ Tết Nguyên đán 2027 của văn phòng Kế Toán Minh An: từ ngày 04/02 đến hết ngày 14/02/2027."
+    },
+    {
+      "id": "kt-14",
+      "text": "Nếu tờ khai bị nộp chậm do lỗi của Minh An, Minh An chịu toàn bộ tiền phạt chậm nộp."
+    },
+    {
+      "id": "kt-15",
+      "text": "Phí lập báo cáo tài chính năm riêng lẻ, không dùng gói trọn gói, là 4.500.000đ."
+    },
+    {
+      "id": "kt-16",
+      "text": "Thông báo ngày 15/06/2026: từ tháng 07/2026, hạn chót khách gửi hóa đơn, chứng từ hằng tháng cho Minh An được dời lên ngày 05."
+    },
+    {
+      "id": "kt-17",
+      "text": "Hồ sơ khách được lưu trên phần mềm kế toán, sao lưu hằng ngày, và chỉ nhân viên phụ trách khách đó mới xem được."
+    },
+    {
+      "id": "th-01",
+      "text": "Tiệm Cát Vàng bán đặc sản đảo: mực một nắng, cá khô, rong biển, đậu phộng rang và hải sản khô đóng gói."
+    },
+    {
+      "id": "th-02",
+      "text": "Giá mực một nắng loại 1 tại Tiệm Cát Vàng tháng 03/2026: 650.000đ/kg."
+    },
+    {
+      "id": "th-03",
+      "text": "Cập nhật ngày 05/11/2026: mực một nắng loại 1 tại Tiệm Cát Vàng hiện bán 720.000đ/kg do vào mùa gió, mực về ít."
+    },
+    {
+      "id": "th-04",
+      "text": "Tiệm Cát Vàng mở cửa từ 7:00 đến 22:00 tất cả các ngày trong tuần."
+    },
+    {
+      "id": "th-05",
+      "text": "Ship hàng vào đất liền: tiệm gửi qua tàu hàng, phí 40.000đ cho mỗi thùng dưới 10kg, khách nhận sau 2 đến 3 ngày."
+    },
+    {
+      "id": "th-06",
+      "text": "Đổi trả: hàng lỗi được đổi trong vòng 3 ngày kể từ lúc nhận hàng, cần giữ nguyên bao bì và hóa đơn."
+    },
+    {
+      "id": "th-07",
+      "text": "Đơn hàng trên 2.000.000đ được tặng 1 hộp rong biển sấy; đơn trên 5.000.000đ được miễn phí ship vào đất liền."
+    },
+    {
+      "id": "th-08",
+      "text": "Tiệm hút chân không miễn phí cho hải sản khô. Đóng thùng xốp có đá cho hải sản tươi tính thêm 50.000đ/thùng."
+    },
+    {
+      "id": "th-09",
+      "text": "Bảo quản mực một nắng: để ngăn đá tủ lạnh dùng tốt trong 6 tháng, để ngăn mát chỉ nên dùng trong 7 ngày."
+    },
+    {
+      "id": "th-10",
+      "text": "Tiệm nhận đặt hàng qua điện thoại và tin nhắn; đơn đặt trước 18:00 được giao trong ngày trên đảo."
+    },
+    {
+      "id": "th-11",
+      "text": "Bảng giá tháng 01/2026 của Tiệm Cát Vàng: cá chỉ vàng khô 250.000đ/kg."
+    },
+    {
+      "id": "th-12",
+      "text": "Bảng giá ngày 01/10/2026 của Tiệm Cát Vàng: cá chỉ vàng khô 280.000đ/kg."
+    },
+    {
+      "id": "th-13",
+      "text": "Tiệm Cát Vàng xuất hóa đơn VAT cho khách doanh nghiệp; khách cần yêu cầu trước khi thanh toán."
+    },
+    {
+      "id": "th-14",
+      "text": "Thông báo ngày 12/08/2026: Tiệm Cát Vàng tuyển 1 nhân viên bán hàng ca chiều từ 14:00 đến 22:00, ưu tiên người biết dùng máy tính tiền."
+    },
+    {
+      "id": "th-15",
+      "text": "Đậu phộng rang tỏi ớt của tiệm giá 120.000đ một hũ 500g."
+    },
+    {
+      "id": "g-01",
+      "text": "Nhóm doanh nghiệp Sao Biển gồm 4 đơn vị: Nhà Gió Homestay, Xe Máy Hải Âu, Kế Toán Minh An và Tiệm Cát Vàng."
+    },
+    {
+      "id": "g-02",
+      "text": "Anh Tùng điều hành chung nhóm Sao Biển; chị Mai quản lý homestay; anh Phát quản lý tiệm thuê xe; chị Hạnh phụ trách Minh An; chị Ngân quản lý Tiệm Cát Vàng."
+    },
+    {
+      "id": "g-03",
+      "text": "Lương nhân viên nhóm Sao Biển được trả vào ngày 10 hằng tháng qua chuyển khoản."
+    },
+    {
+      "id": "g-04",
+      "text": "Mỗi nhân viên có 12 ngày nghỉ phép năm. Xin nghỉ phép phải báo trước 3 ngày với quản lý trực tiếp."
+    },
+    {
+      "id": "g-05",
+      "text": "Quy định ca làm việc tháng 01/2026: ca sáng từ 6:00 đến 14:00, ca chiều từ 14:00 đến 22:00."
+    },
+    {
+      "id": "g-06",
+      "text": "Thông báo ngày 20/08/2026: từ ngày 01/09/2026 ca sáng làm từ 6:30 đến 14:30, ca chiều làm từ 14:30 đến 22:30."
+    },
+    {
+      "id": "g-07",
+      "text": "Họp giao ban toàn nhóm lúc 8:00 sáng thứ Hai hằng tuần tại văn phòng Kế Toán Minh An; tất cả quản lý đơn vị bắt buộc tham dự."
+    },
+    {
+      "id": "g-08",
+      "text": "Đồng phục là áo thun màu xanh biển có logo Sao Biển; mỗi nhân viên được phát 2 áo mỗi năm."
+    },
+    {
+      "id": "g-09",
+      "text": "Quy trình xử lý khiếu nại của khách: nhân viên ghi nhận trong vòng 1 giờ, quản lý đơn vị phản hồi khách trong 24 giờ, sự việc nghiêm trọng báo ngay anh Tùng."
+    },
+    {
+      "id": "g-10",
+      "text": "Nhân viên mới thử việc 2 tháng và được một nhân viên lâu năm kèm cặp hướng dẫn."
+    },
+    {
+      "id": "g-11",
+      "text": "Tiệc tất niên 2026 của nhóm Sao Biển tổ chức tối ngày 30/01/2027 tại sân vườn Nhà Gió Homestay."
+    },
+    {
+      "id": "g-12",
+      "text": "Mùa cao điểm du lịch từ tháng 5 đến tháng 8; nhân viên hạn chế xin nghỉ phép trong giai đoạn này."
+    },
+    {
+      "id": "g-13",
+      "text": "Thưởng Tết bằng một tháng lương cho nhân viên làm đủ 12 tháng; người làm chưa đủ 12 tháng được thưởng theo tỷ lệ số tháng làm việc."
+    },
+    {
+      "id": "g-14",
+      "text": "Văn phòng điều hành nhóm Sao Biển (quy định tháng 03/2026) đặt ở tầng 2 Tiệm Cát Vàng."
+    },
+    {
+      "id": "g-15",
+      "text": "Quy định an toàn: nhân viên tiệm thuê xe kiểm tra phanh, đèn và lốp trước mỗi lần giao xe và ký vào sổ kiểm tra."
+    },
+    {
+      "id": "g-16",
+      "text": "Nhân viên chính thức được đóng bảo hiểm xã hội sau khi kết thúc thời gian thử việc."
+    },
+    {
+      "id": "g-17",
+      "text": "Thông báo ngày 15/10/2026: văn phòng điều hành nhóm Sao Biển chuyển sang tầng 1 văn phòng Kế Toán Minh An."
+    }
+  ],
+  "questions": [
+    {
+      "id": "q001",
+      "category": "formal",
+      "question": "Nhà Gió Homestay có tổng cộng bao nhiêu phòng?",
+      "gold": [
+        "hs-01"
+      ]
+    },
+    {
+      "id": "q002",
+      "category": "formal",
+      "question": "Giờ nhận phòng và trả phòng tại homestay là mấy giờ?",
+      "gold": [
+        "hs-02"
+      ]
+    },
+    {
+      "id": "q003",
+      "category": "formal",
+      "question": "Chính sách hoàn cọc khi hủy phòng trước 7 ngày như thế nào?",
+      "gold": [
+        "hs-05"
+      ]
+    },
+    {
+      "id": "q004",
+      "category": "formal",
+      "question": "Khi đặt phòng cần đặt cọc bao nhiêu phần trăm tổng tiền?",
+      "gold": [
+        "hs-06"
+      ]
+    },
+    {
+      "id": "q005",
+      "category": "formal",
+      "question": "Bữa sáng được phục vụ ở đâu và trong khung giờ nào?",
+      "gold": [
+        "hs-07"
+      ]
+    },
+    {
+      "id": "q006",
+      "category": "formal",
+      "question": "Homestay có nhận thú cưng không và phụ phí là bao nhiêu?",
+      "gold": [
+        "hs-08"
+      ]
+    },
+    {
+      "id": "q007",
+      "category": "formal",
+      "question": "Phí dịch vụ giặt ủi được tính như thế nào?",
+      "gold": [
+        "hs-15"
+      ]
+    },
+    {
+      "id": "q008",
+      "category": "formal",
+      "question": "Lễ tân làm việc trong khung giờ nào?",
+      "gold": [
+        "hs-17"
+      ]
+    },
+    {
+      "id": "q009",
+      "category": "formal",
+      "question": "Tour lặn ngắm san hô có giá bao nhiêu mỗi người?",
+      "gold": [
+        "hs-22"
+      ]
+    },
+    {
+      "id": "q010",
+      "category": "formal",
+      "question": "Chính sách phụ thu cho trẻ em từ 6 đến 11 tuổi là gì?",
+      "gold": [
+        "hs-19"
+      ]
+    },
+    {
+      "id": "q011",
+      "category": "formal",
+      "question": "Xe Máy Hải Âu cho thuê những dòng xe nào?",
+      "gold": [
+        "xm-01"
+      ]
+    },
+    {
+      "id": "q012",
+      "category": "formal",
+      "question": "Thủ tục thuê xe cần những giấy tờ gì?",
+      "gold": [
+        "xm-04"
+      ]
+    },
+    {
+      "id": "q013",
+      "category": "formal",
+      "question": "Thuê xe tay ga yêu cầu bằng lái hạng nào?",
+      "gold": [
+        "xm-05"
+      ]
+    },
+    {
+      "id": "q014",
+      "category": "formal",
+      "question": "Giá thuê xe đã bao gồm những gì?",
+      "gold": [
+        "xm-06"
+      ]
+    },
+    {
+      "id": "q015",
+      "category": "formal",
+      "question": "Tiệm thuê xe mở cửa từ mấy giờ đến mấy giờ?",
+      "gold": [
+        "xm-08"
+      ]
+    },
+    {
+      "id": "q016",
+      "category": "formal",
+      "question": "Phí giao xe khi khoảng cách vượt quá 3 km là bao nhiêu?",
+      "gold": [
+        "xm-09"
+      ]
+    },
+    {
+      "id": "q017",
+      "category": "formal",
+      "question": "Quy định tính phí khi trả xe trễ như thế nào?",
+      "gold": [
+        "xm-10"
+      ]
+    },
+    {
+      "id": "q018",
+      "category": "formal",
+      "question": "Tiệm thuê xe chấp nhận những hình thức thanh toán nào?",
+      "gold": [
+        "xm-18"
+      ]
+    },
+    {
+      "id": "q019",
+      "category": "formal",
+      "question": "Xe được bảo dưỡng định kỳ theo chu kỳ nào?",
+      "gold": [
+        "xm-14"
+      ]
+    },
+    {
+      "id": "q020",
+      "category": "formal",
+      "question": "Kế Toán Minh An cung cấp những dịch vụ gì?",
+      "gold": [
+        "kt-01"
+      ]
+    },
+    {
+      "id": "q021",
+      "category": "formal",
+      "question": "Phí quyết toán thuế thu nhập doanh nghiệp năm là bao nhiêu?",
+      "gold": [
+        "kt-06"
+      ]
+    },
+    {
+      "id": "q022",
+      "category": "formal",
+      "question": "Dịch vụ đăng ký hộ kinh doanh mất bao lâu và chi phí bao nhiêu?",
+      "gold": [
+        "kt-07"
+      ]
+    },
+    {
+      "id": "q023",
+      "category": "formal",
+      "question": "Văn phòng Minh An làm việc vào những ngày nào trong tuần?",
+      "gold": [
+        "kt-08"
+      ]
+    },
+    {
+      "id": "q024",
+      "category": "formal",
+      "question": "Ai là người phụ trách hồ sơ thuế tại Minh An?",
+      "gold": [
+        "kt-09"
+      ]
+    },
+    {
+      "id": "q025",
+      "category": "formal",
+      "question": "Thời hạn tối thiểu của hợp đồng dịch vụ kế toán là bao lâu?",
+      "gold": [
+        "kt-10"
+      ]
+    },
+    {
+      "id": "q026",
+      "category": "formal",
+      "question": "Phí lập báo cáo tài chính năm riêng lẻ là bao nhiêu?",
+      "gold": [
+        "kt-15"
+      ]
+    },
+    {
+      "id": "q027",
+      "category": "formal",
+      "question": "Tiệm Cát Vàng bán những mặt hàng gì?",
+      "gold": [
+        "th-01"
+      ]
+    },
+    {
+      "id": "q028",
+      "category": "formal",
+      "question": "Chính sách đổi trả hàng của Tiệm Cát Vàng như thế nào?",
+      "gold": [
+        "th-06"
+      ]
+    },
+    {
+      "id": "q029",
+      "category": "formal",
+      "question": "Phí gửi hàng vào đất liền được tính ra sao?",
+      "gold": [
+        "th-05"
+      ]
+    },
+    {
+      "id": "q030",
+      "category": "formal",
+      "question": "Tiệm có xuất hóa đơn VAT cho khách doanh nghiệp không?",
+      "gold": [
+        "th-13"
+      ]
+    },
+    {
+      "id": "q031",
+      "category": "formal",
+      "question": "Giá đậu phộng rang tỏi ớt là bao nhiêu?",
+      "gold": [
+        "th-15"
+      ]
+    },
+    {
+      "id": "q032",
+      "category": "formal",
+      "question": "Nhóm doanh nghiệp Sao Biển gồm những đơn vị nào?",
+      "gold": [
+        "g-01"
+      ]
+    },
+    {
+      "id": "q033",
+      "category": "formal",
+      "question": "Lương nhân viên được chi trả vào ngày nào?",
+      "gold": [
+        "g-03"
+      ]
+    },
+    {
+      "id": "q034",
+      "category": "formal",
+      "question": "Mỗi nhân viên có bao nhiêu ngày nghỉ phép năm?",
+      "gold": [
+        "g-04"
+      ]
+    },
+    {
+      "id": "q035",
+      "category": "formal",
+      "question": "Họp giao ban toàn nhóm diễn ra khi nào và ở đâu?",
+      "gold": [
+        "g-07"
+      ]
+    },
+    {
+      "id": "q036",
+      "category": "formal",
+      "question": "Thời gian thử việc của nhân viên mới là bao lâu?",
+      "gold": [
+        "g-10"
+      ]
+    },
+    {
+      "id": "q037",
+      "category": "formal",
+      "question": "Chế độ thưởng Tết cho nhân viên được quy định thế nào?",
+      "gold": [
+        "g-13"
+      ]
+    },
+    {
+      "id": "q038",
+      "category": "conversational",
+      "question": "Anh ơi cho em hỏi homestay có cho mang chó theo không ạ?",
+      "gold": [
+        "hs-08"
+      ]
+    },
+    {
+      "id": "q039",
+      "category": "conversational",
+      "question": "Mình muốn biết wifi ở homestay có mạnh không nhé.",
+      "gold": [
+        "hs-09"
+      ]
+    },
+    {
+      "id": "q040",
+      "category": "conversational",
+      "question": "Chị ơi bên mình ăn sáng có những món gì vậy ạ?",
+      "gold": [
+        "hs-07"
+      ]
+    },
+    {
+      "id": "q041",
+      "category": "conversational",
+      "question": "Cho em hỏi xíu, xe máy của khách thì gửi ở đâu ạ?",
+      "gold": [
+        "hs-16"
+      ]
+    },
+    {
+      "id": "q042",
+      "category": "conversational",
+      "question": "Bạn ơi ô tô thì đậu chỗ nào, có mất phí không?",
+      "gold": [
+        "hs-16"
+      ]
+    },
+    {
+      "id": "q043",
+      "category": "conversational",
+      "question": "Anh ơi nhà em đi 2 vợ chồng với bé 4 tuổi ngủ chung thì bé có tính tiền không ạ?",
+      "gold": [
+        "hs-19"
+      ]
+    },
+    {
+      "id": "q044",
+      "category": "conversational",
+      "question": "Mình hỏi chút, buổi tối có quy định giờ yên tĩnh không bạn?",
+      "gold": [
+        "hs-14"
+      ]
+    },
+    {
+      "id": "q045",
+      "category": "conversational",
+      "question": "Em ơi đi lặn ngắm san hô thì mấy giờ xuất phát vậy em?",
+      "gold": [
+        "hs-22"
+      ]
+    },
+    {
+      "id": "q046",
+      "category": "conversational",
+      "question": "Chị ơi nếu đặt phòng 2 đêm thì có ai ra cảng đón không ạ?",
+      "gold": [
+        "hs-23"
+      ]
+    },
+    {
+      "id": "q047",
+      "category": "conversational",
+      "question": "Anh ơi cho em hỏi ở lâu lâu có được giảm tiền phòng không ạ?",
+      "gold": [
+        "hs-12"
+      ]
+    },
+    {
+      "id": "q048",
+      "category": "conversational",
+      "question": "Mình muốn hỏi thuê xe có cho mũ bảo hiểm với áo mưa không nhé.",
+      "gold": [
+        "xm-06"
+      ]
+    },
+    {
+      "id": "q049",
+      "category": "conversational",
+      "question": "Anh ơi lỡ xe hư giữa đường thì em phải làm sao ạ?",
+      "gold": [
+        "xm-11"
+      ]
+    },
+    {
+      "id": "q050",
+      "category": "conversational",
+      "question": "Bạn ơi mình ở xa tiệm thì có giao xe tới chỗ mình không?",
+      "gold": [
+        "xm-09"
+      ]
+    },
+    {
+      "id": "q051",
+      "category": "conversational",
+      "question": "Cho em hỏi xe giao có sẵn xăng không hay mình phải tự đổ ạ?",
+      "gold": [
+        "xm-06"
+      ]
+    },
+    {
+      "id": "q052",
+      "category": "conversational",
+      "question": "Anh ơi một xe chở 3 người được không anh?",
+      "gold": [
+        "xm-15"
+      ]
+    },
+    {
+      "id": "q053",
+      "category": "conversational",
+      "question": "Em ở homestay Nhà Gió thì thuê xe có được bớt chút nào không ạ?",
+      "gold": [
+        "xm-19"
+      ]
+    },
+    {
+      "id": "q054",
+      "category": "conversational",
+      "question": "Mình lỡ làm hư xe thì đền như thế nào vậy bạn?",
+      "gold": [
+        "xm-12"
+      ]
+    },
+    {
+      "id": "q055",
+      "category": "conversational",
+      "question": "Anh ơi thuê xe quẹt thẻ tín dụng được không ạ?",
+      "gold": [
+        "xm-18"
+      ]
+    },
+    {
+      "id": "q056",
+      "category": "conversational",
+      "question": "Chị ơi bên mình có nhận đăng ký hộ kinh doanh không, giá sao chị?",
+      "gold": [
+        "kt-07"
+      ]
+    },
+    {
+      "id": "q057",
+      "category": "conversational",
+      "question": "Mình muốn biết nếu bên kế toán nộp tờ khai trễ bị phạt thì ai chịu nhé.",
+      "gold": [
+        "kt-14"
+      ]
+    },
+    {
+      "id": "q058",
+      "category": "conversational",
+      "question": "Anh ơi ký 12 tháng trả trước thì có ưu đãi gì không ạ?",
+      "gold": [
+        "kt-11"
+      ]
+    },
+    {
+      "id": "q059",
+      "category": "conversational",
+      "question": "Em ơi muốn ngưng hợp đồng kế toán thì báo trước bao lâu vậy?",
+      "gold": [
+        "kt-10"
+      ]
+    },
+    {
+      "id": "q060",
+      "category": "conversational",
+      "question": "Chị ơi sổ sách năm cũ bên mình có nhận làm lại không ạ?",
+      "gold": [
+        "kt-12"
+      ]
+    },
+    {
+      "id": "q061",
+      "category": "conversational",
+      "question": "Cho em hỏi hồ sơ kế toán của công ty em lưu ở đâu, ai xem được ạ?",
+      "gold": [
+        "kt-17"
+      ]
+    },
+    {
+      "id": "q062",
+      "category": "conversational",
+      "question": "Bạn ơi chứng từ thì đưa cho ai bên văn phòng Minh An ạ?",
+      "gold": [
+        "kt-09"
+      ]
+    },
+    {
+      "id": "q063",
+      "category": "conversational",
+      "question": "Chị ơi mực một nắng để tủ lạnh được bao lâu vậy chị?",
+      "gold": [
+        "th-09"
+      ]
+    },
+    {
+      "id": "q064",
+      "category": "conversational",
+      "question": "Anh ơi mua nhiều ở tiệm có được tặng gì không anh?",
+      "gold": [
+        "th-07"
+      ]
+    },
+    {
+      "id": "q065",
+      "category": "conversational",
+      "question": "Mình muốn gửi cá khô về nhà thì tiệm có hút chân không giùm không nhé.",
+      "gold": [
+        "th-08"
+      ]
+    },
+    {
+      "id": "q066",
+      "category": "conversational",
+      "question": "Em ơi đặt hàng trước giờ nào thì được giao trong ngày vậy em?",
+      "gold": [
+        "th-10"
+      ]
+    },
+    {
+      "id": "q067",
+      "category": "conversational",
+      "question": "Chị ơi tiệm có bán rong biển không chị?",
+      "gold": [
+        "th-01"
+      ]
+    },
+    {
+      "id": "q068",
+      "category": "conversational",
+      "question": "Cho em hỏi Tiệm Cát Vàng mở cửa tới mấy giờ tối ạ?",
+      "gold": [
+        "th-04"
+      ]
+    },
+    {
+      "id": "q069",
+      "category": "conversational",
+      "question": "Anh ơi nhân viên muốn nghỉ phép thì xin trước mấy ngày ạ?",
+      "gold": [
+        "g-04"
+      ]
+    },
+    {
+      "id": "q070",
+      "category": "conversational",
+      "question": "Chị ơi đồng phục một năm phát mấy cái áo vậy ạ?",
+      "gold": [
+        "g-08"
+      ]
+    },
+    {
+      "id": "q071",
+      "category": "conversational",
+      "question": "Mình muốn biết khách phàn nàn thì xử lý theo các bước nào nhé.",
+      "gold": [
+        "g-09"
+      ]
+    },
+    {
+      "id": "q072",
+      "category": "conversational",
+      "question": "Anh ơi tiệc tất niên năm nay làm ở đâu vậy anh?",
+      "gold": [
+        "g-11"
+      ]
+    },
+    {
+      "id": "q073",
+      "category": "conversational",
+      "question": "Em ơi bảo hiểm xã hội thì khi nào bắt đầu đóng ạ?",
+      "gold": [
+        "g-16"
+      ]
+    },
+    {
+      "id": "q074",
+      "category": "conversational",
+      "question": "Anh ơi người mới vào làm có ai kèm cặp không ạ?",
+      "gold": [
+        "g-10"
+      ]
+    },
+    {
+      "id": "q075",
+      "category": "no_diacritics",
+      "question": "nha gio homestay cach bien bao xa",
+      "gold": [
+        "hs-01"
+      ]
+    },
+    {
+      "id": "q076",
+      "category": "no_diacritics",
+      "question": "muon nhan phong som thi phai bao truoc khong",
+      "gold": [
+        "hs-02"
+      ]
+    },
+    {
+      "id": "q077",
+      "category": "no_diacritics",
+      "question": "huy phong truoc 2 ngay co duoc hoan coc khong",
+      "gold": [
+        "hs-05"
+      ]
+    },
+    {
+      "id": "q078",
+      "category": "no_diacritics",
+      "question": "dat phong xong phan con lai thanh toan luc nao",
+      "gold": [
+        "hs-06"
+      ]
+    },
+    {
+      "id": "q079",
+      "category": "no_diacritics",
+      "question": "gui giat do bao lau thi lay duoc",
+      "gold": [
+        "hs-15"
+      ]
+    },
+    {
+      "id": "q080",
+      "category": "no_diacritics",
+      "question": "ngoai gio le tan thi lien he ai",
+      "gold": [
+        "hs-17"
+      ]
+    },
+    {
+      "id": "q081",
+      "category": "no_diacritics",
+      "question": "tour lan san ho gom nhung gi",
+      "gold": [
+        "hs-22"
+      ]
+    },
+    {
+      "id": "q082",
+      "category": "no_diacritics",
+      "question": "cho meo co duoc len giuong khong",
+      "gold": [
+        "hs-08"
+      ]
+    },
+    {
+      "id": "q083",
+      "category": "no_diacritics",
+      "question": "combo gia dinh 4 ngay 3 dem co tour lan khong",
+      "gold": [
+        "hs-11"
+      ]
+    },
+    {
+      "id": "q084",
+      "category": "no_diacritics",
+      "question": "o tren 5 dem giam bao nhieu phan tram",
+      "gold": [
+        "hs-12"
+      ]
+    },
+    {
+      "id": "q085",
+      "category": "no_diacritics",
+      "question": "thue xe so can bang lai gi",
+      "gold": [
+        "xm-05"
+      ]
+    },
+    {
+      "id": "q086",
+      "category": "no_diacritics",
+      "question": "thue xe mot tuan co re hon khong",
+      "gold": [
+        "xm-07"
+      ]
+    },
+    {
+      "id": "q087",
+      "category": "no_diacritics",
+      "question": "chu nhat tiem thue xe co mo cua khong",
+      "gold": [
+        "xm-08"
+      ]
+    },
+    {
+      "id": "q088",
+      "category": "no_diacritics",
+      "question": "tra xe tre 3 tieng tinh phi the nao",
+      "gold": [
+        "xm-10"
+      ]
+    },
+    {
+      "id": "q089",
+      "category": "no_diacritics",
+      "question": "lam mat xe thi boi thuong ra sao",
+      "gold": [
+        "xm-12"
+      ]
+    },
+    {
+      "id": "q090",
+      "category": "no_diacritics",
+      "question": "co duoc chay xe len hai dang buoi toi khong",
+      "gold": [
+        "xm-15"
+      ]
+    },
+    {
+      "id": "q091",
+      "category": "no_diacritics",
+      "question": "xe hong thi cuu ho thay xe mat bao lau",
+      "gold": [
+        "xm-11"
+      ]
+    },
+    {
+      "id": "q092",
+      "category": "no_diacritics",
+      "question": "thue xe can de lai giay to gi",
+      "gold": [
+        "xm-04"
+      ]
+    },
+    {
+      "id": "q093",
+      "category": "no_diacritics",
+      "question": "phi quyet toan thue cuoi nam bao nhieu",
+      "gold": [
+        "kt-06"
+      ]
+    },
+    {
+      "id": "q094",
+      "category": "no_diacritics",
+      "question": "dang ky ho kinh doanh da gom le phi nha nuoc chua",
+      "gold": [
+        "kt-07"
+      ]
+    },
+    {
+      "id": "q095",
+      "category": "no_diacritics",
+      "question": "thu bay van phong ke toan lam den may gio",
+      "gold": [
+        "kt-08"
+      ]
+    },
+    {
+      "id": "q096",
+      "category": "no_diacritics",
+      "question": "ai duyet bao cao ben ke toan minh an",
+      "gold": [
+        "kt-09"
+      ]
+    },
+    {
+      "id": "q097",
+      "category": "no_diacritics",
+      "question": "ky hop dong 12 thang co duoc tang thang phi nao khong",
+      "gold": [
+        "kt-11"
+      ]
+    },
+    {
+      "id": "q098",
+      "category": "no_diacritics",
+      "question": "lam lai so sach nam cu gia bao nhieu",
+      "gold": [
+        "kt-12"
+      ]
+    },
+    {
+      "id": "q099",
+      "category": "no_diacritics",
+      "question": "han nop to khai thue gtgt theo quy la khi nao",
+      "gold": [
+        "kt-05"
+      ]
+    },
+    {
+      "id": "q100",
+      "category": "no_diacritics",
+      "question": "bao cao tai chinh nam lam rieng gia bao nhieu",
+      "gold": [
+        "kt-15"
+      ]
+    },
+    {
+      "id": "q101",
+      "category": "no_diacritics",
+      "question": "tiem cat vang mo cua may gio",
+      "gold": [
+        "th-04"
+      ]
+    },
+    {
+      "id": "q102",
+      "category": "no_diacritics",
+      "question": "hang loi doi trong may ngay",
+      "gold": [
+        "th-06"
+      ]
+    },
+    {
+      "id": "q103",
+      "category": "no_diacritics",
+      "question": "gui hang vao dat lien bao lau thi nhan duoc",
+      "gold": [
+        "th-05"
+      ]
+    },
+    {
+      "id": "q104",
+      "category": "no_diacritics",
+      "question": "dong thung xop co da tinh them bao nhieu",
+      "gold": [
+        "th-08"
+      ]
+    },
+    {
+      "id": "q105",
+      "category": "no_diacritics",
+      "question": "mua bao nhieu tien thi duoc mien phi ship",
+      "gold": [
+        "th-07"
+      ]
+    },
+    {
+      "id": "q106",
+      "category": "no_diacritics",
+      "question": "dau phong rang toi ot mot hu bao nhieu gam",
+      "gold": [
+        "th-15"
+      ]
+    },
+    {
+      "id": "q107",
+      "category": "no_diacritics",
+      "question": "ai la nguoi dieu hanh chung nhom sao bien",
+      "gold": [
+        "g-02"
+      ]
+    },
+    {
+      "id": "q108",
+      "category": "no_diacritics",
+      "question": "mua cao diem du lich la nhung thang nao",
+      "gold": [
+        "g-12"
+      ]
+    },
+    {
+      "id": "q109",
+      "category": "no_diacritics",
+      "question": "lam chua du 12 thang co duoc thuong tet khong",
+      "gold": [
+        "g-13"
+      ]
+    },
+    {
+      "id": "q110",
+      "category": "no_diacritics",
+      "question": "truoc khi giao xe nhan vien phai kiem tra gi",
+      "gold": [
+        "g-15"
+      ]
+    },
+    {
+      "id": "q111",
+      "category": "no_diacritics",
+      "question": "ai quan ly tiem cat vang",
+      "gold": [
+        "g-02"
+      ]
+    },
+    {
+      "id": "q112",
+      "category": "paraphrase",
+      "question": "Từ chỗ lưu trú ra tới mép nước khoảng bao xa?",
+      "gold": [
+        "hs-01"
+      ]
+    },
+    {
+      "id": "q113",
+      "category": "paraphrase",
+      "question": "Mấy giờ thì khách phải rời khỏi phòng?",
+      "gold": [
+        "hs-02"
+      ]
+    },
+    {
+      "id": "q114",
+      "category": "paraphrase",
+      "question": "Nếu tôi bỏ chuyến sát ngày thì tiền giữ chỗ có lấy lại được không?",
+      "gold": [
+        "hs-05"
+      ]
+    },
+    {
+      "id": "q115",
+      "category": "paraphrase",
+      "question": "Có thể mang theo mèo cưng khi lưu trú không?",
+      "gold": [
+        "hs-08"
+      ]
+    },
+    {
+      "id": "q116",
+      "category": "paraphrase",
+      "question": "Quần áo bẩn có chỗ nhận giặt hộ không?",
+      "gold": [
+        "hs-15"
+      ]
+    },
+    {
+      "id": "q117",
+      "category": "paraphrase",
+      "question": "Đi lặn biển xem rạn san hô thì tốn bao nhiêu?",
+      "gold": [
+        "hs-22"
+      ]
+    },
+    {
+      "id": "q118",
+      "category": "paraphrase",
+      "question": "Lưu trú dài ngày có được bớt tiền không?",
+      "gold": [
+        "hs-12"
+      ]
+    },
+    {
+      "id": "q119",
+      "category": "paraphrase",
+      "question": "Bé nhà tôi 8 tuổi thì phải trả thêm bao nhiêu mỗi tối?",
+      "gold": [
+        "hs-19"
+      ]
+    },
+    {
+      "id": "q120",
+      "category": "paraphrase",
+      "question": "Có xe đưa từ bến tàu về chỗ ở không?",
+      "gold": [
+        "hs-23"
+      ]
+    },
+    {
+      "id": "q121",
+      "category": "paraphrase",
+      "question": "Internet ở chỗ ở có nhanh không?",
+      "gold": [
+        "hs-09"
+      ]
+    },
+    {
+      "id": "q122",
+      "category": "paraphrase",
+      "question": "Bên cho thuê có những mẫu xe gắn máy nào?",
+      "gold": [
+        "xm-01"
+      ]
+    },
+    {
+      "id": "q123",
+      "category": "paraphrase",
+      "question": "Tôi cần giấy phép điều khiển loại nào để chạy xe ga?",
+      "gold": [
+        "xm-05"
+      ]
+    },
+    {
+      "id": "q124",
+      "category": "paraphrase",
+      "question": "Nhiên liệu có được đổ sẵn khi nhận xe không?",
+      "gold": [
+        "xm-06"
+      ]
+    },
+    {
+      "id": "q125",
+      "category": "paraphrase",
+      "question": "Thuê dài hạn cả tuần thì được chiết khấu bao nhiêu?",
+      "gold": [
+        "xm-07"
+      ]
+    },
+    {
+      "id": "q126",
+      "category": "paraphrase",
+      "question": "Mang xe trả muộn thì bị tính thêm tiền ra sao?",
+      "gold": [
+        "xm-10"
+      ]
+    },
+    {
+      "id": "q127",
+      "category": "paraphrase",
+      "question": "Xe chết máy giữa đường thì có người tới hỗ trợ không?",
+      "gold": [
+        "xm-11"
+      ]
+    },
+    {
+      "id": "q128",
+      "category": "paraphrase",
+      "question": "Có đem xe tới tận chỗ ở cho khách không?",
+      "gold": [
+        "xm-09"
+      ]
+    },
+    {
+      "id": "q129",
+      "category": "paraphrase",
+      "question": "Xe có được kiểm tra máy móc thường xuyên không?",
+      "gold": [
+        "xm-14"
+      ]
+    },
+    {
+      "id": "q130",
+      "category": "paraphrase",
+      "question": "Có thể trả tiền thuê bằng ví điện tử không?",
+      "gold": [
+        "xm-18"
+      ]
+    },
+    {
+      "id": "q131",
+      "category": "paraphrase",
+      "question": "Công ty làm sổ sách nhận làm những việc gì cho khách?",
+      "gold": [
+        "kt-01"
+      ]
+    },
+    {
+      "id": "q132",
+      "category": "paraphrase",
+      "question": "Thủ tục mở hộ kinh doanh cá thể hết bao nhiêu tiền?",
+      "gold": [
+        "kt-07"
+      ]
+    },
+    {
+      "id": "q133",
+      "category": "paraphrase",
+      "question": "Hóa đơn đầu vào tháng trước phải chuyển cho bên kế toán qua kênh nào?",
+      "gold": [
+        "kt-04"
+      ]
+    },
+    {
+      "id": "q134",
+      "category": "paraphrase",
+      "question": "Bên dịch vụ sổ sách có làm việc cuối tuần không?",
+      "gold": [
+        "kt-08"
+      ]
+    },
+    {
+      "id": "q135",
+      "category": "paraphrase",
+      "question": "Nếu bị cơ quan thuế phạt vì bên kế toán nộp muộn thì ai trả tiền?",
+      "gold": [
+        "kt-14"
+      ]
+    },
+    {
+      "id": "q136",
+      "category": "paraphrase",
+      "question": "Muốn thôi dùng dịch vụ kế toán thì cần thông báo trước bao lâu?",
+      "gold": [
+        "kt-10"
+      ]
+    },
+    {
+      "id": "q137",
+      "category": "paraphrase",
+      "question": "Hồ sơ của khách được cất giữ và bảo vệ thế nào?",
+      "gold": [
+        "kt-17"
+      ]
+    },
+    {
+      "id": "q138",
+      "category": "paraphrase",
+      "question": "Cửa hàng đặc sản có những sản phẩm biển khô nào?",
+      "gold": [
+        "th-01"
+      ]
+    },
+    {
+      "id": "q139",
+      "category": "paraphrase",
+      "question": "Đồ mua bị hư có đổi được không?",
+      "gold": [
+        "th-06"
+      ]
+    },
+    {
+      "id": "q140",
+      "category": "paraphrase",
+      "question": "Gửi đồ về đất liền mất mấy hôm?",
+      "gold": [
+        "th-05"
+      ]
+    },
+    {
+      "id": "q141",
+      "category": "paraphrase",
+      "question": "Mực phơi một nắng giữ trong ngăn đông được bao lâu?",
+      "gold": [
+        "th-09"
+      ]
+    },
+    {
+      "id": "q142",
+      "category": "paraphrase",
+      "question": "Đơn lớn có được tặng quà kèm không?",
+      "gold": [
+        "th-07"
+      ]
+    },
+    {
+      "id": "q143",
+      "category": "paraphrase",
+      "question": "Nhân viên được nhận tiền công vào ngày mấy?",
+      "gold": [
+        "g-03"
+      ]
+    },
+    {
+      "id": "q144",
+      "category": "paraphrase",
+      "question": "Muốn nghỉ có phép thì cần báo sớm bao lâu?",
+      "gold": [
+        "g-04"
+      ]
+    },
+    {
+      "id": "q145",
+      "category": "paraphrase",
+      "question": "Cuộc họp đầu tuần của cả nhóm bắt đầu lúc mấy giờ?",
+      "gold": [
+        "g-07"
+      ]
+    },
+    {
+      "id": "q146",
+      "category": "paraphrase",
+      "question": "Người mới vào làm phải qua giai đoạn thử thách bao lâu?",
+      "gold": [
+        "g-10"
+      ]
+    },
+    {
+      "id": "q147",
+      "category": "paraphrase",
+      "question": "Khi khách không hài lòng, quản lý phải trả lời trong bao lâu?",
+      "gold": [
+        "g-09"
+      ]
+    },
+    {
+      "id": "q148",
+      "category": "paraphrase",
+      "question": "Thời điểm đông khách nhất trong năm là khi nào?",
+      "gold": [
+        "g-12"
+      ]
+    },
+    {
+      "id": "q149",
+      "category": "date_time",
+      "question": "Tôi đặt phòng đến ngày 20/12 nhưng hủy vào ngày 16/12 thì được hoàn bao nhiêu phần trăm cọc?",
+      "gold": [
+        "hs-05"
+      ]
+    },
+    {
+      "id": "q150",
+      "category": "date_time",
+      "question": "Combo 3 ngày 2 đêm cho 2 người giá bao nhiêu?",
+      "gold": [
+        "hs-10"
+      ]
+    },
+    {
+      "id": "q151",
+      "category": "date_time",
+      "question": "Combo 4 ngày 3 đêm cho gia đình gồm những gì?",
+      "gold": [
+        "hs-11"
+      ]
+    },
+    {
+      "id": "q152",
+      "category": "date_time",
+      "question": "Dịp Tết từ 05/02 đến 12/02/2027 giá phòng phụ thu bao nhiêu?",
+      "gold": [
+        "hs-13"
+      ]
+    },
+    {
+      "id": "q153",
+      "category": "date_time",
+      "question": "Từ ngày 15/06 đến 30/06/2026 homestay có phục vụ bữa tối hải sản không?",
+      "gold": [
+        "hs-18"
+      ]
+    },
+    {
+      "id": "q154",
+      "category": "date_time",
+      "question": "Ở 6 đêm vào tháng 9 thì có được giảm giá phòng không?",
+      "gold": [
+        "hs-12"
+      ]
+    },
+    {
+      "id": "q155",
+      "category": "date_time",
+      "question": "Ở 5 đêm dịp 30/4 có được giảm 10% không?",
+      "gold": [
+        "hs-12"
+      ]
+    },
+    {
+      "id": "q156",
+      "category": "date_time",
+      "question": "Bữa sáng kết thúc lúc 9:00 phải không?",
+      "gold": [
+        "hs-07"
+      ]
+    },
+    {
+      "id": "q157",
+      "category": "date_time",
+      "question": "Tour lặn khởi hành lúc 7:30 sáng kéo dài bao lâu?",
+      "gold": [
+        "hs-22"
+      ]
+    },
+    {
+      "id": "q158",
+      "category": "date_time",
+      "question": "Gửi giặt đồ lúc 8 giờ sáng thì sau 24 giờ có lấy được không?",
+      "gold": [
+        "hs-15"
+      ]
+    },
+    {
+      "id": "q159",
+      "category": "date_time",
+      "question": "Thuê xe 10 ngày thì có được tính giá tuần không?",
+      "gold": [
+        "xm-07"
+      ]
+    },
+    {
+      "id": "q160",
+      "category": "date_time",
+      "question": "Ngày 01/01/2027 tiệm thuê xe có mở cửa không?",
+      "gold": [
+        "xm-13"
+      ]
+    },
+    {
+      "id": "q161",
+      "category": "date_time",
+      "question": "Trả xe trễ 1 tiếng 30 phút có bị tính phí không?",
+      "gold": [
+        "xm-10"
+      ]
+    },
+    {
+      "id": "q162",
+      "category": "date_time",
+      "question": "Xe chạy được 1.500 km thì có được bảo dưỡng không?",
+      "gold": [
+        "xm-14"
+      ]
+    },
+    {
+      "id": "q163",
+      "category": "date_time",
+      "question": "Sau 18:00 có được chạy xe lên ngọn hải đăng không?",
+      "gold": [
+        "xm-15"
+      ]
+    },
+    {
+      "id": "q164",
+      "category": "date_time",
+      "question": "Tiệm thuê xe mở cửa lúc 6:30 sáng phải không?",
+      "gold": [
+        "xm-08"
+      ]
+    },
+    {
+      "id": "q165",
+      "category": "date_time",
+      "question": "Thay xe cứu hộ trong vòng 60 phút áp dụng ở khu vực nào?",
+      "gold": [
+        "xm-11"
+      ]
+    },
+    {
+      "id": "q166",
+      "category": "date_time",
+      "question": "Tờ khai GTGT quý 4 có hạn chót vào ngày nào?",
+      "gold": [
+        "kt-05"
+      ]
+    },
+    {
+      "id": "q167",
+      "category": "date_time",
+      "question": "Quyết toán thuế năm hoàn thành trong bao nhiêu ngày làm việc?",
+      "gold": [
+        "kt-06"
+      ]
+    },
+    {
+      "id": "q168",
+      "category": "date_time",
+      "question": "Đăng ký hộ kinh doanh xử lý trong 5 ngày làm việc phải không?",
+      "gold": [
+        "kt-07"
+      ]
+    },
+    {
+      "id": "q169",
+      "category": "date_time",
+      "question": "Văn phòng kế toán nghỉ Tết từ ngày 04/02 đến ngày nào?",
+      "gold": [
+        "kt-13"
+      ]
+    },
+    {
+      "id": "q170",
+      "category": "date_time",
+      "question": "Thứ Bảy văn phòng Minh An làm việc từ 8:00 đến 11:30 đúng không?",
+      "gold": [
+        "kt-08"
+      ]
+    },
+    {
+      "id": "q171",
+      "category": "date_time",
+      "question": "Hợp đồng kế toán 6 tháng có phải là thời hạn tối thiểu không?",
+      "gold": [
+        "kt-10"
+      ]
+    },
+    {
+      "id": "q172",
+      "category": "date_time",
+      "question": "Minh An nhắc khách trước hạn nộp tờ khai bao nhiêu ngày?",
+      "gold": [
+        "kt-05"
+      ]
+    },
+    {
+      "id": "q173",
+      "category": "date_time",
+      "question": "Hàng nhận ngày 10/12 bị lỗi thì đổi được đến ngày nào?",
+      "gold": [
+        "th-06"
+      ]
+    },
+    {
+      "id": "q174",
+      "category": "date_time",
+      "question": "Đặt hàng lúc 17:30 có được giao trong ngày không?",
+      "gold": [
+        "th-10"
+      ]
+    },
+    {
+      "id": "q175",
+      "category": "date_time",
+      "question": "Mực một nắng để ngăn mát quá 7 ngày có dùng được không?",
+      "gold": [
+        "th-09"
+      ]
+    },
+    {
+      "id": "q176",
+      "category": "date_time",
+      "question": "Gửi hàng vào đất liền mất 2 đến 3 ngày phải không?",
+      "gold": [
+        "th-05"
+      ]
+    },
+    {
+      "id": "q177",
+      "category": "date_time",
+      "question": "Tiệm Cát Vàng tuyển nhân viên ca chiều từ 14:00 đến 22:00 phải không?",
+      "gold": [
+        "th-14"
+      ]
+    },
+    {
+      "id": "q178",
+      "category": "date_time",
+      "question": "Tiệc tất niên tổ chức tối ngày 30/01/2027 ở đâu?",
+      "gold": [
+        "g-11"
+      ]
+    },
+    {
+      "id": "q179",
+      "category": "date_time",
+      "question": "Họp giao ban lúc 8:00 sáng thứ Hai có bắt buộc quản lý tham dự không?",
+      "gold": [
+        "g-07"
+      ]
+    },
+    {
+      "id": "q180",
+      "category": "date_time",
+      "question": "Từ tháng 5 đến tháng 8 nhân viên có được nghỉ phép thoải mái không?",
+      "gold": [
+        "g-12"
+      ]
+    },
+    {
+      "id": "q181",
+      "category": "date_time",
+      "question": "Trong 2 tháng thử việc có được đóng bảo hiểm xã hội không?",
+      "gold": [
+        "g-16"
+      ]
+    },
+    {
+      "id": "q182",
+      "category": "date_time",
+      "question": "Khiếu nại của khách phải được ghi nhận trong 1 giờ đúng không?",
+      "gold": [
+        "g-09"
+      ]
+    },
+    {
+      "id": "q183",
+      "category": "date_time",
+      "question": "Ngày 10 hằng tháng nhân viên nhận được gì?",
+      "gold": [
+        "g-03"
+      ]
+    },
+    {
+      "id": "q184",
+      "category": "date_time",
+      "question": "Trẻ 5 tuổi ngủ chung giường với bố mẹ có mất phí không?",
+      "gold": [
+        "hs-19"
+      ]
+    },
+    {
+      "id": "q185",
+      "category": "date_time",
+      "question": "Lễ tân trực tới 22:00, sau giờ đó khách gọi ai?",
+      "gold": [
+        "hs-17"
+      ]
+    },
+    {
+      "id": "q186",
+      "category": "multi_sentence",
+      "question": "Tôi đi cùng một con chó nhỏ nặng 6kg. Homestay có nhận không?",
+      "gold": [
+        "hs-08"
+      ]
+    },
+    {
+      "id": "q187",
+      "category": "multi_sentence",
+      "question": "Gia đình tôi có 4 người. Combo nào phù hợp và giá bao nhiêu?",
+      "gold": [
+        "hs-11"
+      ]
+    },
+    {
+      "id": "q188",
+      "category": "multi_sentence",
+      "question": "Tôi đến đảo lúc 10 giờ sáng. Có nhận phòng sớm được không?",
+      "gold": [
+        "hs-02"
+      ]
+    },
+    {
+      "id": "q189",
+      "category": "multi_sentence",
+      "question": "Chúng tôi ở 2 đêm. Có được đón ở cảng không?",
+      "gold": [
+        "hs-23"
+      ]
+    },
+    {
+      "id": "q190",
+      "category": "multi_sentence",
+      "question": "Tôi muốn đi lặn biển. Tour có kèm áo phao không?",
+      "gold": [
+        "hs-22"
+      ]
+    },
+    {
+      "id": "q191",
+      "category": "multi_sentence",
+      "question": "Tôi có nhiều đồ cần giặt. Giá giặt ủi bao nhiêu một ký?",
+      "gold": [
+        "hs-15"
+      ]
+    },
+    {
+      "id": "q192",
+      "category": "multi_sentence",
+      "question": "Tôi hay về khuya. Lễ tân trực đến mấy giờ?",
+      "gold": [
+        "hs-17"
+      ]
+    },
+    {
+      "id": "q193",
+      "category": "multi_sentence",
+      "question": "Tôi muốn đặt phòng. Cần chuyển cọc bao nhiêu?",
+      "gold": [
+        "hs-06"
+      ]
+    },
+    {
+      "id": "q194",
+      "category": "multi_sentence",
+      "question": "Tôi chưa có bằng lái. Có thuê được xe tay ga không?",
+      "gold": [
+        "xm-05"
+      ]
+    },
+    {
+      "id": "q195",
+      "category": "multi_sentence",
+      "question": "Tôi ở cách tiệm 5 km. Phí giao xe là bao nhiêu?",
+      "gold": [
+        "xm-09"
+      ]
+    },
+    {
+      "id": "q196",
+      "category": "multi_sentence",
+      "question": "Xe của tôi bị xẹp lốp giữa đường. Tôi nên làm gì?",
+      "gold": [
+        "xm-11"
+      ]
+    },
+    {
+      "id": "q197",
+      "category": "multi_sentence",
+      "question": "Tôi muốn thuê xe 2 tuần. Có giảm giá không?",
+      "gold": [
+        "xm-07"
+      ]
+    },
+    {
+      "id": "q198",
+      "category": "multi_sentence",
+      "question": "Chúng tôi đi ba người. Có được chở ba trên một xe không?",
+      "gold": [
+        "xm-15"
+      ]
+    },
+    {
+      "id": "q199",
+      "category": "multi_sentence",
+      "question": "Tôi lỡ làm đổ xe và vỡ đèn. Chi phí sửa ai chịu?",
+      "gold": [
+        "xm-12"
+      ]
+    },
+    {
+      "id": "q200",
+      "category": "multi_sentence",
+      "question": "Tôi không mang tiền mặt. Có chuyển khoản được không?",
+      "gold": [
+        "xm-18"
+      ]
+    },
+    {
+      "id": "q201",
+      "category": "multi_sentence",
+      "question": "Tôi đang ở homestay Nhà Gió. Thuê xe có được giảm không?",
+      "gold": [
+        "xm-19"
+      ]
+    },
+    {
+      "id": "q202",
+      "category": "multi_sentence",
+      "question": "Tôi mới mở cửa hàng nhỏ. Bên kế toán có đăng ký hộ kinh doanh không?",
+      "gold": [
+        "kt-07"
+      ]
+    },
+    {
+      "id": "q203",
+      "category": "multi_sentence",
+      "question": "Công ty tôi có 8 nhân viên. Phí quyết toán thuế năm là bao nhiêu?",
+      "gold": [
+        "kt-06"
+      ]
+    },
+    {
+      "id": "q204",
+      "category": "multi_sentence",
+      "question": "Tôi chỉ cần báo cáo tài chính năm. Phí làm riêng là bao nhiêu?",
+      "gold": [
+        "kt-15"
+      ]
+    },
+    {
+      "id": "q205",
+      "category": "multi_sentence",
+      "question": "Tôi muốn dừng dịch vụ kế toán. Phải báo trước bao nhiêu ngày?",
+      "gold": [
+        "kt-10"
+      ]
+    },
+    {
+      "id": "q206",
+      "category": "multi_sentence",
+      "question": "Tờ khai bị nộp trễ do bên kế toán. Ai chịu tiền phạt?",
+      "gold": [
+        "kt-14"
+      ]
+    },
+    {
+      "id": "q207",
+      "category": "multi_sentence",
+      "question": "Tôi muốn ký hợp đồng một năm. Có ưu đãi gì không?",
+      "gold": [
+        "kt-11"
+      ]
+    },
+    {
+      "id": "q208",
+      "category": "multi_sentence",
+      "question": "Tôi cần làm lại sổ sách năm 2024. Phí bao nhiêu?",
+      "gold": [
+        "kt-12"
+      ]
+    },
+    {
+      "id": "q209",
+      "category": "multi_sentence",
+      "question": "Tôi muốn mua quà về đất liền. Tiệm có ship không?",
+      "gold": [
+        "th-05"
+      ]
+    },
+    {
+      "id": "q210",
+      "category": "multi_sentence",
+      "question": "Gói cá khô của tôi bị rách. Có đổi được không?",
+      "gold": [
+        "th-06"
+      ]
+    },
+    {
+      "id": "q211",
+      "category": "multi_sentence",
+      "question": "Tôi mua khoảng 6 triệu đồng. Có được miễn phí ship không?",
+      "gold": [
+        "th-07"
+      ]
+    },
+    {
+      "id": "q212",
+      "category": "multi_sentence",
+      "question": "Tôi cần hóa đơn công ty. Tiệm có xuất VAT không?",
+      "gold": [
+        "th-13"
+      ]
+    },
+    {
+      "id": "q213",
+      "category": "multi_sentence",
+      "question": "Tôi mua mực về để lâu. Bảo quản thế nào?",
+      "gold": [
+        "th-09"
+      ]
+    },
+    {
+      "id": "q214",
+      "category": "multi_sentence",
+      "question": "Tôi muốn mang hải sản tươi về. Có đóng thùng đá không?",
+      "gold": [
+        "th-08"
+      ]
+    },
+    {
+      "id": "q215",
+      "category": "multi_sentence",
+      "question": "Tôi là nhân viên mới. Thử việc bao lâu?",
+      "gold": [
+        "g-10"
+      ]
+    },
+    {
+      "id": "q216",
+      "category": "multi_sentence",
+      "question": "Tôi muốn nghỉ phép tuần sau. Cần báo trước mấy ngày?",
+      "gold": [
+        "g-04"
+      ]
+    },
+    {
+      "id": "q217",
+      "category": "multi_sentence",
+      "question": "Khách vừa phàn nàn về phòng bẩn. Quy trình xử lý thế nào?",
+      "gold": [
+        "g-09"
+      ]
+    },
+    {
+      "id": "q218",
+      "category": "multi_sentence",
+      "question": "Tôi làm ở tiệm thuê xe. Trước khi giao xe cần kiểm tra gì?",
+      "gold": [
+        "g-15"
+      ]
+    },
+    {
+      "id": "q219",
+      "category": "multi_sentence",
+      "question": "Tôi vào làm được 8 tháng. Thưởng Tết tính thế nào?",
+      "gold": [
+        "g-13"
+      ]
+    },
+    {
+      "id": "q220",
+      "category": "multi_sentence",
+      "question": "Tôi cần áo đồng phục mới. Mỗi năm được mấy áo?",
+      "gold": [
+        "g-08"
+      ]
+    },
+    {
+      "id": "q221",
+      "category": "multi_sentence",
+      "question": "Tôi muốn biết cơ cấu nhóm Sao Biển. Có những đơn vị nào?",
+      "gold": [
+        "g-01"
+      ]
+    },
+    {
+      "id": "q222",
+      "category": "multi_sentence",
+      "question": "Tôi muốn ăn sáng sớm. Bữa sáng bắt đầu lúc mấy giờ?",
+      "gold": [
+        "hs-07"
+      ]
+    },
+    {
+      "id": "q223",
+      "category": "latest_value",
+      "question": "Giá phòng đôi hiện nay là bao nhiêu một đêm?",
+      "gold": [
+        "hs-04"
+      ]
+    },
+    {
+      "id": "q224",
+      "category": "latest_value",
+      "question": "Phòng gia đình bây giờ giá bao nhiêu?",
+      "gold": [
+        "hs-04"
+      ]
+    },
+    {
+      "id": "q225",
+      "category": "latest_value",
+      "question": "Giá phòng đôi mới nhất của Nhà Gió có gồm ăn sáng không?",
+      "gold": [
+        "hs-04"
+      ]
+    },
+    {
+      "id": "q226",
+      "category": "latest_value",
+      "question": "Hiện tại homestay đóng cổng lúc mấy giờ?",
+      "gold": [
+        "hs-21"
+      ]
+    },
+    {
+      "id": "q227",
+      "category": "latest_value",
+      "question": "Về muộn sau giờ đóng cổng thì làm sao?",
+      "gold": [
+        "hs-21"
+      ]
+    },
+    {
+      "id": "q228",
+      "category": "latest_value",
+      "question": "Giờ đóng cổng ban đêm mới nhất là mấy giờ?",
+      "gold": [
+        "hs-21"
+      ]
+    },
+    {
+      "id": "q229",
+      "category": "latest_value",
+      "question": "Giá thuê Vision hiện tại là bao nhiêu một ngày?",
+      "gold": [
+        "xm-03"
+      ]
+    },
+    {
+      "id": "q230",
+      "category": "latest_value",
+      "question": "Air Blade bây giờ thuê bao nhiêu tiền một ngày?",
+      "gold": [
+        "xm-03"
+      ]
+    },
+    {
+      "id": "q231",
+      "category": "latest_value",
+      "question": "Giá thuê xe số hiện nay có thay đổi không?",
+      "gold": [
+        "xm-03"
+      ]
+    },
+    {
+      "id": "q232",
+      "category": "latest_value",
+      "question": "Tiền cọc thuê xe hiện nay là bao nhiêu?",
+      "gold": [
+        "xm-17"
+      ]
+    },
+    {
+      "id": "q233",
+      "category": "latest_value",
+      "question": "Mức đặt cọc mỗi xe mới nhất là bao nhiêu?",
+      "gold": [
+        "xm-17"
+      ]
+    },
+    {
+      "id": "q234",
+      "category": "latest_value",
+      "question": "Hiện giờ đặt cọc thuê một chiếc xe hết bao nhiêu?",
+      "gold": [
+        "xm-17"
+      ]
+    },
+    {
+      "id": "q235",
+      "category": "latest_value",
+      "question": "Hạn gửi chứng từ hằng tháng hiện nay là ngày mấy?",
+      "gold": [
+        "kt-16"
+      ]
+    },
+    {
+      "id": "q236",
+      "category": "latest_value",
+      "question": "Chứng từ tháng 11 phải gửi cho Minh An trước ngày mấy tháng 12?",
+      "gold": [
+        "kt-16"
+      ]
+    },
+    {
+      "id": "q237",
+      "category": "latest_value",
+      "question": "Hạn chót nộp hóa đơn chứng từ mới nhất là ngày nào?",
+      "gold": [
+        "kt-16"
+      ]
+    },
+    {
+      "id": "q238",
+      "category": "latest_value",
+      "question": "Phí kế toán trọn gói cho doanh nghiệp dưới 10 nhân viên từ năm 2027 là bao nhiêu?",
+      "gold": [
+        "kt-03"
+      ]
+    },
+    {
+      "id": "q239",
+      "category": "latest_value",
+      "question": "Phí dịch vụ kế toán cho hộ kinh doanh mới nhất là bao nhiêu một tháng?",
+      "gold": [
+        "kt-03"
+      ]
+    },
+    {
+      "id": "q240",
+      "category": "latest_value",
+      "question": "Bảng phí kế toán trọn gói hiện hành áp dụng mức nào?",
+      "gold": [
+        "kt-03"
+      ]
+    },
+    {
+      "id": "q241",
+      "category": "latest_value",
+      "question": "Mực một nắng loại 1 hiện giá bao nhiêu một ký?",
+      "gold": [
+        "th-03"
+      ]
+    },
+    {
+      "id": "q242",
+      "category": "latest_value",
+      "question": "Giá mực một nắng mới nhất là bao nhiêu?",
+      "gold": [
+        "th-03"
+      ]
+    },
+    {
+      "id": "q243",
+      "category": "latest_value",
+      "question": "Vì sao giá mực một nắng tăng?",
+      "gold": [
+        "th-03"
+      ]
+    },
+    {
+      "id": "q244",
+      "category": "latest_value",
+      "question": "Cá chỉ vàng hiện bán giá bao nhiêu một ký?",
+      "gold": [
+        "th-12"
+      ]
+    },
+    {
+      "id": "q245",
+      "category": "latest_value",
+      "question": "Giá cá chỉ vàng khô mới nhất của tiệm là bao nhiêu?",
+      "gold": [
+        "th-12"
+      ]
+    },
+    {
+      "id": "q246",
+      "category": "latest_value",
+      "question": "Ca sáng hiện nay bắt đầu lúc mấy giờ?",
+      "gold": [
+        "g-06"
+      ]
+    },
+    {
+      "id": "q247",
+      "category": "latest_value",
+      "question": "Ca chiều bây giờ kết thúc lúc mấy giờ?",
+      "gold": [
+        "g-06"
+      ]
+    },
+    {
+      "id": "q248",
+      "category": "latest_value",
+      "question": "Giờ làm việc các ca mới nhất là thế nào?",
+      "gold": [
+        "g-06"
+      ]
+    },
+    {
+      "id": "q249",
+      "category": "latest_value",
+      "question": "Văn phòng điều hành hiện đặt ở đâu?",
+      "gold": [
+        "g-17"
+      ]
+    },
+    {
+      "id": "q250",
+      "category": "latest_value",
+      "question": "Văn phòng điều hành đã chuyển đến đâu?",
+      "gold": [
+        "g-17"
+      ]
+    },
+    {
+      "id": "q251",
+      "category": "latest_value",
+      "question": "Muốn gặp ban điều hành thì đến tầng mấy, ở đâu?",
+      "gold": [
+        "g-17"
+      ]
+    },
+    {
+      "id": "q252",
+      "category": "latest_value",
+      "question": "Bữa tối hải sản hiện nay giá bao nhiêu một người?",
+      "gold": [
+        "hs-25"
+      ]
+    },
+    {
+      "id": "q253",
+      "category": "latest_value",
+      "question": "Giá bữa tối hải sản mới nhất là bao nhiêu?",
+      "gold": [
+        "hs-25"
+      ]
+    },
+    {
+      "id": "q254",
+      "category": "latest_value",
+      "question": "Giá thuê Vision sau khi điều chỉnh là bao nhiêu?",
+      "gold": [
+        "xm-03"
+      ]
+    },
+    {
+      "id": "q255",
+      "category": "latest_value",
+      "question": "Tiền cọc thuê xe hiện tại đã thay đổi thế nào?",
+      "gold": [
+        "xm-17"
+      ]
+    },
+    {
+      "id": "q256",
+      "category": "unanswerable",
+      "question": "Homestay có hồ bơi không?",
+      "gold": []
+    },
+    {
+      "id": "q257",
+      "category": "unanswerable",
+      "question": "Phòng ở Nhà Gió có bồn tắm không?",
+      "gold": []
+    },
+    {
+      "id": "q258",
+      "category": "unanswerable",
+      "question": "Homestay có phục vụ bữa trưa không?",
+      "gold": []
+    },
+    {
+      "id": "q259",
+      "category": "unanswerable",
+      "question": "Giá thuê phòng hội nghị cho 50 người là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q260",
+      "category": "unanswerable",
+      "question": "Anh ơi homestay có dịch vụ massage hay spa không ạ?",
+      "gold": []
+    },
+    {
+      "id": "q261",
+      "category": "unanswerable",
+      "question": "Homestay có cho thuê lều cắm trại không?",
+      "gold": []
+    },
+    {
+      "id": "q262",
+      "category": "unanswerable",
+      "question": "Phòng có ban công nhìn ra biển không?",
+      "gold": []
+    },
+    {
+      "id": "q263",
+      "category": "unanswerable",
+      "question": "Trong phòng có máy sấy tóc không?",
+      "gold": []
+    },
+    {
+      "id": "q264",
+      "category": "unanswerable",
+      "question": "Có được hút thuốc trong phòng không?",
+      "gold": []
+    },
+    {
+      "id": "q265",
+      "category": "unanswerable",
+      "question": "Homestay có bán vé tàu cao tốc không?",
+      "gold": []
+    },
+    {
+      "id": "q266",
+      "category": "unanswerable",
+      "question": "Homestay có nhận tổ chức tiệc cưới không?",
+      "gold": []
+    },
+    {
+      "id": "q267",
+      "category": "unanswerable",
+      "question": "Homestay có thang máy không?",
+      "gold": []
+    },
+    {
+      "id": "q268",
+      "category": "unanswerable",
+      "question": "Giá thuê xe đạp là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q269",
+      "category": "unanswerable",
+      "question": "Tiệm có cho thuê ô tô tự lái không?",
+      "gold": []
+    },
+    {
+      "id": "q270",
+      "category": "unanswerable",
+      "question": "Có cho thuê xe máy điện không?",
+      "gold": []
+    },
+    {
+      "id": "q271",
+      "category": "unanswerable",
+      "question": "Giá thuê xe phân khối lớn 300cc là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q272",
+      "category": "unanswerable",
+      "question": "Chị ơi có dịch vụ thuê xe kèm tài xế dẫn tour không ạ?",
+      "gold": []
+    },
+    {
+      "id": "q273",
+      "category": "unanswerable",
+      "question": "Có cho thuê ván chèo SUP không?",
+      "gold": []
+    },
+    {
+      "id": "q274",
+      "category": "unanswerable",
+      "question": "Tiệm thuê xe có bán bảo hiểm du lịch không?",
+      "gold": []
+    },
+    {
+      "id": "q275",
+      "category": "unanswerable",
+      "question": "Có cho thuê xe máy theo giờ không?",
+      "gold": []
+    },
+    {
+      "id": "q276",
+      "category": "unanswerable",
+      "question": "Xe thuê có gắn định vị GPS không?",
+      "gold": []
+    },
+    {
+      "id": "q277",
+      "category": "unanswerable",
+      "question": "Minh An có làm dịch vụ kiểm toán độc lập không?",
+      "gold": []
+    },
+    {
+      "id": "q278",
+      "category": "unanswerable",
+      "question": "Phí tư vấn thuế thu nhập cá nhân cho người làm tự do là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q279",
+      "category": "unanswerable",
+      "question": "Minh An có dịch vụ đăng ký nhãn hiệu không?",
+      "gold": []
+    },
+    {
+      "id": "q280",
+      "category": "unanswerable",
+      "question": "Minh An có hỗ trợ xin giấy phép lao động cho người nước ngoài không?",
+      "gold": []
+    },
+    {
+      "id": "q281",
+      "category": "unanswerable",
+      "question": "Phí thành lập công ty cổ phần là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q282",
+      "category": "unanswerable",
+      "question": "Minh An có nhận làm lương cho doanh nghiệp trên 200 nhân viên không?",
+      "gold": []
+    },
+    {
+      "id": "q283",
+      "category": "unanswerable",
+      "question": "Minh An có mở lớp đào tạo kế toán cho người mới không?",
+      "gold": []
+    },
+    {
+      "id": "q284",
+      "category": "unanswerable",
+      "question": "Văn phòng Minh An có chỗ đỗ ô tô không?",
+      "gold": []
+    },
+    {
+      "id": "q285",
+      "category": "unanswerable",
+      "question": "Phí làm hồ sơ vay vốn ngân hàng là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q286",
+      "category": "unanswerable",
+      "question": "Minh An dùng phần mềm kế toán tên là gì?",
+      "gold": []
+    },
+    {
+      "id": "q287",
+      "category": "unanswerable",
+      "question": "Tiệm Cát Vàng có bán nước mắm không?",
+      "gold": []
+    },
+    {
+      "id": "q288",
+      "category": "unanswerable",
+      "question": "Tiệm có bán tôm hùm tươi không?",
+      "gold": []
+    },
+    {
+      "id": "q289",
+      "category": "unanswerable",
+      "question": "Giá yến sào ở tiệm là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q290",
+      "category": "unanswerable",
+      "question": "Tiệm có giao hàng ra nước ngoài không?",
+      "gold": []
+    },
+    {
+      "id": "q291",
+      "category": "unanswerable",
+      "question": "Tiệm có bán áo phông lưu niệm không?",
+      "gold": []
+    },
+    {
+      "id": "q292",
+      "category": "unanswerable",
+      "question": "Tiệm có nhận thanh toán bằng đô la Mỹ không?",
+      "gold": []
+    },
+    {
+      "id": "q293",
+      "category": "unanswerable",
+      "question": "Mình muốn hỏi tiệm có chương trình tích điểm thành viên không nhé.",
+      "gold": []
+    },
+    {
+      "id": "q294",
+      "category": "unanswerable",
+      "question": "Tiệm có bán rượu thuốc không?",
+      "gold": []
+    },
+    {
+      "id": "q295",
+      "category": "unanswerable",
+      "question": "Giá bánh tráng mắm ruốc là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q296",
+      "category": "unanswerable",
+      "question": "Tiệm Cát Vàng có chi nhánh ở Sài Gòn không?",
+      "gold": []
+    },
+    {
+      "id": "q297",
+      "category": "unanswerable",
+      "question": "Nhân viên có được phụ cấp ăn trưa không?",
+      "gold": []
+    },
+    {
+      "id": "q298",
+      "category": "unanswerable",
+      "question": "Nhân viên có được khám sức khỏe định kỳ không?",
+      "gold": []
+    },
+    {
+      "id": "q299",
+      "category": "unanswerable",
+      "question": "Làm thêm giờ được tính lương như thế nào?",
+      "gold": []
+    },
+    {
+      "id": "q300",
+      "category": "unanswerable",
+      "question": "Nhân viên có được hỗ trợ chỗ ở không?",
+      "gold": []
+    },
+    {
+      "id": "q301",
+      "category": "unanswerable",
+      "question": "Nhóm có tổ chức du lịch hè cho nhân viên không?",
+      "gold": []
+    },
+    {
+      "id": "q302",
+      "category": "unanswerable",
+      "question": "Nhân viên nữ được nghỉ thai sản bao lâu?",
+      "gold": []
+    },
+    {
+      "id": "q303",
+      "category": "unanswerable",
+      "question": "Nhân viên có được hỗ trợ học phí không?",
+      "gold": []
+    },
+    {
+      "id": "q304",
+      "category": "unanswerable",
+      "question": "Ai phụ trách mảng marketing của nhóm Sao Biển?",
+      "gold": []
+    },
+    {
+      "id": "q305",
+      "category": "unanswerable",
+      "question": "Nhóm có kế hoạch mở thêm nhà hàng không?",
+      "gold": []
+    },
+    {
+      "id": "q306",
+      "category": "unanswerable",
+      "question": "Mức phạt khi nhân viên đi trễ là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q307",
+      "category": "unanswerable",
+      "question": "Homestay có dịch vụ giữ trẻ không?",
+      "gold": []
+    },
+    {
+      "id": "q308",
+      "category": "unanswerable",
+      "question": "Homestay có tổ chức câu cá đêm không?",
+      "gold": []
+    },
+    {
+      "id": "q309",
+      "category": "unanswerable",
+      "question": "Thời tiết trên đảo tháng 12 thế nào?",
+      "gold": []
+    },
+    {
+      "id": "q310",
+      "category": "unanswerable",
+      "question": "Giá vé tàu ra đảo là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q311",
+      "category": "unanswerable",
+      "question": "Có bệnh viện nào gần homestay không?",
+      "gold": []
+    },
+    {
+      "id": "q312",
+      "category": "unanswerable",
+      "question": "Gần homestay có máy ATM không?",
+      "gold": []
+    },
+    {
+      "id": "q313",
+      "category": "unanswerable",
+      "question": "Có tour leo núi không?",
+      "gold": []
+    },
+    {
+      "id": "q314",
+      "category": "unanswerable",
+      "question": "Có dịch vụ thuê hướng dẫn viên nói tiếng Anh không?",
+      "gold": []
+    },
+    {
+      "id": "q315",
+      "category": "unanswerable",
+      "question": "Minh An có văn phòng ở Hà Nội không?",
+      "gold": []
+    },
+    {
+      "id": "q316",
+      "category": "unanswerable",
+      "question": "Tiệm thuê xe có nhận sửa xe cho khách bên ngoài không?",
+      "gold": []
+    },
+    {
+      "id": "q317",
+      "category": "unanswerable",
+      "question": "Phí làm visa cho khách nước ngoài là bao nhiêu?",
+      "gold": []
+    },
+    {
+      "id": "q318",
+      "category": "unanswerable",
+      "question": "Có dịch vụ chụp ảnh cưới trên đảo không?",
+      "gold": []
+    },
+    {
+      "id": "q319",
+      "category": "unanswerable",
+      "question": "homestay có bán sim điện thoại không",
+      "gold": []
+    },
+    {
+      "id": "q320",
+      "category": "unanswerable",
+      "question": "co cho thue nha nguyen can theo thang khong",
+      "gold": []
+    },
+    {
+      "id": "q321",
+      "category": "unanswerable",
+      "question": "gia thue kayak theo gio la bao nhieu",
+      "gold": []
+    }
+  ]
+}

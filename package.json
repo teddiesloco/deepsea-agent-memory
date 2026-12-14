@@ -1,0 +1,79 @@
+{
+  "name": "deepsea-memory",
+  "version": "1.1.0-dev",
+  "description": "DeepSea Memory: the open-source memory database for AI agents. An MCP-native long-term memory layer (HTTP API, JS SDK) in a single encrypted SQLite file, with hybrid recall, a bitemporal knowledge graph, provenance and scoped access control. Zero dependencies.",
+  "keywords": [
+    "ai-agent-memory",
+    "agent-memory",
+    "llm-memory",
+    "long-term-memory",
+    "memory-layer",
+    "ai-memory",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "rag",
+    "knowledge-graph",
+    "vector-search",
+    "hybrid-search",
+    "sqlite",
+    "embeddings",
+    "semantic-memory",
+    "episodic-memory",
+    "agentic-ai",
+    "llm",
+    "encryption",
+    "multilingual",
+    "vietnamese"
+  ],
+  "license": "Apache-2.0",
+  "author": "AgentSea",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/teddiesloco/deepsea-agent-memory.git"
+  },
+  "bugs": {
+    "url": "https://github.com/teddiesloco/deepsea-agent-memory/issues"
+  },
+  "homepage": "https://github.com/teddiesloco/deepsea-agent-memory#readme",
+  "type": "module",
+  "main": "./src/index.js",
+  "bin": {
+    "deepsea": "./bin/deepsea.mjs",
+    "deepsea-memory": "./bin/deepsea.mjs"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./http": "./src/http_server.js",
+    "./mcp": "./src/mcp_server.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "src",
+    "bin",
+    "web",
+    "docs",
+    "assets",
+    "skills",
+    "README.md",
+    "AGENTS.md",
+    "llms-install.md",
+    "llms.txt",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSES"
+  ],
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
+    "start": "node --disable-warning=ExperimentalWarning bin/deepsea.mjs serve",
+    "bench": "node --disable-warning=ExperimentalWarning bin/deepsea.mjs bench --queries 200 --concurrency 8 --chunks 10000",
+    "bench:retrieval": "node --disable-warning=ExperimentalWarning bench/run.mjs --suite all"
+  }
+}

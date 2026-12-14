@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use DeepSea Memory in your work, please cite it as below."
+title: "DeepSea Memory"
+abstract: >-
+  DeepSea Memory is an open-source memory database for AI agents: an MCP-native long-term memory layer with an
+  HTTP API and a JavaScript SDK, stored in a single encrypted SQLite file, with hybrid recall, a time-versioned
+  knowledge graph, provenance and scoped access control.
+type: software
+authors:
+  - name: "AgentSea"
+repository-code: "https://github.com/teddiesloco/deepsea-agent-memory"
+url: "https://github.com/teddiesloco/deepsea-agent-memory"
+license: Apache-2.0
+version: 1.0.1
+date-released: "2026-12-10"
+keywords:
+  - ai-agent-memory
+  - llm-memory
+  - long-term-memory
+  - mcp-server
+  - knowledge-graph
+  - vector-search
+  - sqlite

@@ -1,0 +1,13 @@
+DeepSea Memory
+Copyright (c) 2026 AgentSea
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes portions derived from third-party open-source software.
+Per-file attributions and summaries of changes are listed in
+THIRD_PARTY_NOTICES.md, and the full license texts are in the LICENSES/ directory:
+
+  - Copyright (c) 2025 Vectorize AI, Inc.       MIT           (LICENSES/vectorize-ai.MIT.LICENSE.txt)
+  - Copyright (c) 2023 Taranjeet Singh          Apache-2.0    (LICENSES/taranjeet-singh.Apache-2.0.LICENSE.txt)
+  - Copyright (c) 2025 MemTensor Research       Apache-2.0    (LICENSES/memtensor-research.Apache-2.0.LICENSE.txt)
+  - Copyright (c) 2026 Rohit Ghumare            Apache-2.0    (LICENSES/rohit-ghumare.Apache-2.0.LICENSE.txt)

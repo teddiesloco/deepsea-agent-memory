@@ -1,0 +1,372 @@
+<!doctype html>
+<!-- DeepSea Memory -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>DeepSea Memory · Studio</title>
+<link rel="icon" type="image/svg+xml" href="inspector/favicon.svg">
+<link rel="stylesheet" href="inspector/styles.css">
+</head>
+<body>
+<a class="skip" href="#memory-panel">Skip to recall</a>
+
+<header class="top">
+  <div class="brand-lockup">
+    <img src="inspector/logo.svg" alt="DeepSea Memory logo" class="brand-logo" width="40" height="40">
+    <div>
+      <h1>DeepSea Memory</h1>
+      <p class="tagline">Unified second brain — with source citations and scope-based permissions</p>
+    </div>
+  </div>
+  <div class="status-cluster">
+    <span class="state-pill">State: <strong data-testid="prototype-state" id="prototype-state" aria-live="polite">idle</strong></span>
+    <button id="studio-connect" data-testid="studio-connect" type="button" class="secondary">Sync Studio</button>
+  </div>
+</header>
+
+<nav class="studio-tabs" role="tablist" aria-label="DeepSea Studio workspace">
+  <button type="button" role="tab" id="tab-btn-recall" data-tab="recall" aria-selected="true" class="tab-btn active">Recall &amp; Timeline</button>
+  <button type="button" role="tab" id="tab-btn-intelligence" data-tab="intelligence" aria-selected="false" class="tab-btn">Synthesis &amp; Models</button>
+  <button type="button" role="tab" id="tab-btn-vault" data-tab="vault" aria-selected="false" class="tab-btn">Vault &amp; Markdown</button>
+  <button type="button" role="tab" id="tab-btn-graph" data-tab="graph" aria-selected="false" class="tab-btn">Knowledge graph</button>
+  <button type="button" role="tab" id="tab-btn-snap" data-tab="snap" aria-selected="false" class="tab-btn">RECORD vs SNAP</button>
+  <button type="button" role="tab" id="tab-btn-ops" data-tab="ops" aria-selected="false" class="tab-btn">Administration &amp; Disputes</button>
+</nav>
+
+<main class="layout">
+  <section class="col col-main" id="memory-panel" aria-labelledby="memory-heading">
+    <div class="tab-pane" id="pane-recall" data-pane="recall">
+      <div class="panel-head">
+        <h2 id="memory-heading">Memory recall &amp; Timeline</h2>
+        <span class="mono-chip" id="recall-mode-badge">Standard budget</span>
+      </div>
+
+      <form id="recall-form" novalidate>
+        <div class="row">
+          <div>
+            <label for="memory-token">Access token</label>
+            <input id="memory-token" type="password" autocomplete="off" spellcheck="false">
+          </div>
+          <div>
+            <label for="memory-scope">Scope</label>
+            <input id="memory-scope" data-testid="memory-scope" type="text" autocomplete="off" spellcheck="false" value="default">
+          </div>
+        </div>
+        <label for="memory-query">Question</label>
+        <textarea id="memory-query" data-testid="memory-query" rows="3"></textarea>
+        <div class="row row-3">
+          <div>
+            <label for="memory-budget">Budget level</label>
+            <select id="memory-budget" data-testid="memory-budget">
+              <option value="low">Low (1,500 tokens)</option>
+              <option value="mid" selected>Standard (4,000 tokens)</option>
+              <option value="high">Deep (12,000 tokens)</option>
+            </select>
+          </div>
+          <div>
+            <label for="memory-max-chars">Character budget</label>
+            <input id="memory-max-chars" data-testid="memory-max-chars" type="number" min="1" max="32000" value="6000" inputmode="numeric">
+          </div>
+          <div>
+            <label for="memory-max-tokens">Token budget</label>
+            <input id="memory-max-tokens" data-testid="memory-max-tokens" type="number" min="1" max="12000" value="1500" inputmode="numeric">
+          </div>
+        </div>
+        <div class="actions">
+          <button id="memory-recall" data-testid="memory-recall" type="submit">Recall</button>
+          <button id="memory-retry" data-testid="memory-retry" type="button" hidden>Retry</button>
+          <button id="memory-retract" data-testid="memory-retract" type="button" hidden class="danger">Revoke selected source</button>
+        </div>
+      </form>
+
+      <p id="memory-status" data-testid="memory-status" class="status" role="status" aria-live="assertive">Enter a question and press Recall.</p>
+      <p id="memory-source" data-testid="memory-source" class="source" hidden></p>
+      <ol id="memory-results" data-testid="memory-results" class="results" aria-busy="false" aria-label="Recall results"></ol>
+
+      <div class="subcard">
+        <div class="panel-head">
+          <h3>Timeline</h3>
+          <div class="inline-controls">
+            <label for="timeline-window">Time window</label>
+            <select id="timeline-window" data-testid="timeline-window">
+              <option value="last 7 days">Last 7 days</option>
+              <option value="last 30 days" selected>Last 30 days</option>
+              <option value="today">Today</option>
+              <option value="all">All time</option>
+            </select>
+            <button id="timeline-refresh" type="button" class="secondary">Filter</button>
+          </div>
+        </div>
+        <ul id="studio-timeline-list" data-testid="studio-timeline-list" class="timeline-list" aria-label="Memory timeline">
+          <li class="muted">Timeline not loaded yet.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="pane-intelligence" data-pane="intelligence" hidden>
+      <div class="panel-head">
+        <h2>Synthesis &amp; Models</h2>
+        <div class="inline-controls">
+          <span class="mono-chip" id="intelligence-scope-badge">Scope: default</span>
+          <button id="overview-refresh" type="button" class="secondary">Refresh metrics</button>
+        </div>
+      </div>
+
+      <section id="studio-overview-panel" data-testid="studio-overview-panel" class="intel-section" aria-label="Scope metrics overview">
+        <div class="panel-head">
+          <h3>Scope &amp; System overview</h3>
+          <span id="studio-overview-status" class="muted" role="status" aria-live="polite">Press Refresh metrics or Sync Studio to load the metrics.</span>
+        </div>
+        <div id="studio-overview-grid" class="overview-grid">
+          <article class="metric-card metric-neutral" data-metric="sources">
+            <span class="metric-label">Sources</span>
+            <strong class="metric-value mono">0</strong>
+            <span class="metric-detail">0 active records</span>
+          </article>
+          <article class="metric-card metric-ok" data-metric="facts">
+            <span class="metric-label">Verified facts</span>
+            <strong class="metric-value mono">0</strong>
+            <span class="metric-detail">0 disputed · 0 superseded</span>
+          </article>
+          <article class="metric-card metric-neutral" data-metric="lessons">
+            <span class="metric-label">Lessons</span>
+            <strong class="metric-value mono">0</strong>
+            <span class="metric-detail">Active in scope</span>
+          </article>
+          <article class="metric-card metric-ok" data-metric="vault">
+            <span class="metric-label">Vault branches</span>
+            <strong class="metric-value mono">0/0</strong>
+            <span class="metric-detail">0 readable records</span>
+          </article>
+          <article class="metric-card metric-ok" data-metric="mentalModels">
+            <span class="metric-label">Mental models</span>
+            <strong class="metric-value mono">0</strong>
+            <span class="metric-detail">0 need refresh</span>
+          </article>
+          <article class="metric-card metric-neutral" data-metric="graph">
+            <span class="metric-label">Graph edges</span>
+            <strong class="metric-value mono">0</strong>
+            <span class="metric-detail">No links yet</span>
+          </article>
+          <article class="metric-card metric-neutral" data-metric="vectorIndex">
+            <span class="metric-label">ANN vector mode</span>
+            <strong class="metric-value mono">unloaded</strong>
+            <span class="metric-detail">0 vector</span>
+          </article>
+          <article class="metric-card metric-neutral" data-metric="reranker">
+            <span class="metric-label">Rerank status</span>
+            <strong class="metric-value mono">unavailable</strong>
+            <span class="metric-detail">Admission: off</span>
+          </article>
+        </div>
+      </section>
+
+      <section id="studio-reflect-panel" data-testid="studio-reflect-panel" class="subcard intel-section" aria-label="Reflect synthesis">
+        <div class="panel-head">
+          <h3>Reflect synthesis</h3>
+          <span class="mono-chip">ev1_* citations · Contradiction check</span>
+        </div>
+        <form id="reflect-form" novalidate>
+          <label for="studio-reflect-query">Synthesis question for the scope</label>
+          <textarea id="studio-reflect-query" data-testid="studio-reflect-query" rows="3"></textarea>
+          <div class="actions">
+            <button id="studio-reflect-run" data-testid="studio-reflect-run" type="submit">Run Reflect</button>
+          </div>
+        </form>
+        <p id="studio-reflect-status" class="status" role="status" aria-live="polite">Enter a question and press Run Reflect.</p>
+        <div id="studio-reflect-output" data-testid="studio-reflect-output" class="reflect-output" aria-live="polite">
+          <p class="muted">No synthesis yet.</p>
+        </div>
+        <div id="studio-evidence-preview" class="evidence-preview" hidden aria-live="polite"></div>
+      </section>
+
+      <section id="studio-mental-models" data-testid="studio-mental-models" class="subcard intel-section" aria-label="Living mental models">
+        <div class="panel-head">
+          <h3>Living Mental Models</h3>
+          <div class="inline-controls">
+            <label for="mental-model-topic">Compile topic</label>
+            <input id="mental-model-topic" type="text" autocomplete="off">
+            <button id="studio-mental-models-refresh" type="button" class="secondary">Load list</button>
+            <button id="studio-mental-models-compile" data-testid="studio-mental-models-compile" type="button">Compile / Refresh</button>
+          </div>
+        </div>
+        <p id="studio-mental-models-status" class="muted" role="status" aria-live="polite">Mental model list not loaded yet.</p>
+        <ul id="studio-mental-models-list" class="model-list" aria-label="Mental model list">
+          <li class="muted">No mental models in this scope yet.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="tab-pane" id="pane-vault" data-pane="vault" hidden>
+      <div class="panel-head">
+        <h2>Vault knowledge store &amp; Markdown viewer</h2>
+        <button id="vault-refresh" type="button" class="secondary">Load Vault tree</button>
+      </div>
+      <div class="studio-split">
+        <div class="subcard">
+          <h3>Vault tree (leaf-only rule)</h3>
+          <ul id="studio-vault-tree" data-testid="studio-vault-tree" class="vault-tree" aria-label="Vault directory tree">
+            <li class="muted">No branches yet.</li>
+          </ul>
+          <form id="vault-create-form" class="mini-form" novalidate>
+            <label for="vault-new-branch">New branch id</label>
+            <input id="vault-new-branch" type="text" autocomplete="off">
+            <label for="vault-new-parent">Parent branch (leave empty for a root branch)</label>
+            <input id="vault-new-parent" type="text" autocomplete="off">
+            <label for="vault-new-label">Display name</label>
+            <input id="vault-new-label" type="text" autocomplete="off">
+            <button id="vault-create-btn" type="submit" class="secondary">Create branch</button>
+          </form>
+        </div>
+
+        <div class="subcard">
+          <h3>Markdown viewer &amp; [[wikilink]] links</h3>
+          <div class="inline-controls">
+            <label for="source-open-id">Source id (sourceId)</label>
+            <input id="source-open-id" type="text" autocomplete="off">
+            <button id="source-open-btn" type="button" class="secondary">Open source</button>
+          </div>
+          <article id="studio-markdown-view" data-testid="studio-markdown-view" class="md-view" aria-live="polite">
+            <p class="muted">Pick a source from the recall results or the graph, or enter a source id, to view its Markdown with cross-links.</p>
+          </article>
+          <div class="backlinks-box">
+            <h4>Backlinks</h4>
+            <ul id="studio-backlinks" class="chip-list">
+              <li class="muted">No backlinks yet.</li>
+            </ul>
+          </div>
+          <form id="source-editor-form" class="mini-form" novalidate>
+            <label for="source-edit-id">Source id to create / update</label>
+            <input id="source-edit-id" type="text" autocomplete="off">
+            <label for="source-edit-body">Markdown content (supports [[link]])</label>
+            <textarea id="source-edit-body" rows="4"></textarea>
+            <button id="source-edit-save" data-testid="studio-editor-save" type="submit">Save source to scope</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="pane-graph" data-pane="graph" hidden>
+      <div class="panel-head">
+        <h2>Interactive knowledge graph</h2>
+        <div class="inline-controls">
+          <label for="graph-filter">Filter node type</label>
+          <select id="graph-filter" data-testid="graph-filter">
+            <option value="all" selected>All</option>
+            <option value="source">Sources</option>
+            <option value="entity">Entities</option>
+            <option value="fact">Facts</option>
+            <option value="lesson">Lessons</option>
+            <option value="vault">Vault branches</option>
+          </select>
+          <button id="graph-refresh" type="button" class="secondary">Load graph</button>
+        </div>
+      </div>
+      <div class="graph-legend" aria-label="Graph legend">
+        <span class="leg leg-source">Sources</span>
+        <span class="leg leg-entity">Entities</span>
+        <span class="leg leg-fact">Facts</span>
+        <span class="leg leg-lesson">Lessons</span>
+        <span class="leg leg-vault">Vault branches</span>
+      </div>
+      <div class="graph-stage">
+        <svg id="studio-graph-canvas" data-testid="studio-graph-canvas" viewBox="0 0 760 400" role="img" aria-label="Link graph of Sources, Entities, Facts and Lessons"></svg>
+      </div>
+      <div id="studio-graph-detail" class="subcard muted">Click any node in the graph to see its citation details and jump to the original source.</div>
+    </div>
+
+    <div class="tab-pane" id="pane-snap" data-pane="snap" hidden>
+      <div class="panel-head">
+        <h2>RECORD vs SNAP comparison (Diff &amp; Restore)</h2>
+        <div class="inline-controls">
+          <label for="snap-branch-id">Open leaf branch</label>
+          <input id="snap-branch-id" type="text" autocomplete="off">
+          <button id="snap-load-btn" type="button" class="secondary">Load branch</button>
+        </div>
+      </div>
+      <div id="studio-snap-panel" data-testid="studio-snap-panel" class="studio-split">
+        <div class="subcard">
+          <h3>RECORD (Append-only)</h3>
+          <ul id="snap-records-list" class="record-list">
+            <li class="muted">Pick a leaf branch to see its records.</li>
+          </ul>
+          <form id="vault-record-form" class="mini-form" novalidate>
+            <label for="vault-record-text">Add a new record to the leaf branch</label>
+            <textarea id="vault-record-text" rows="3"></textarea>
+            <button id="vault-record-save" data-testid="studio-vault-write" type="submit">Save RECORD</button>
+          </form>
+        </div>
+        <div class="subcard">
+          <h3>SNAP (Live snapshot &amp; Comparison)</h3>
+          <form id="snap-create-form" class="mini-form" novalidate>
+            <label for="snap-conflict-mode">Conflict handling mode</label>
+            <select id="snap-conflict-mode">
+              <option value="keep_latest">keep_latest — Keep the newest</option>
+              <option value="merge" selected>merge — Combine</option>
+              <option value="ask_user">ask_user — Ask the user</option>
+            </select>
+            <label for="snap-reason">SNAP reason</label>
+            <input id="snap-reason" type="text" autocomplete="off" value="periodic-snapshot">
+            <button id="snap-create-btn" type="submit">Create new SNAP</button>
+          </form>
+          <div class="row">
+            <div>
+              <label for="snap-from-select">Source SNAP (A)</label>
+              <select id="snap-from-select"></select>
+            </div>
+            <div>
+              <label for="snap-to-select">Target SNAP (B)</label>
+              <select id="snap-to-select"></select>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="snap-diff-btn" type="button" class="secondary">Xem snap/diff</button>
+            <button id="snap-restore-btn" type="button" class="secondary">Restore version A (snap/restore)</button>
+          </div>
+          <div id="snap-diff-output" class="diff-box muted">No SNAP comparison yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="pane-ops" data-pane="ops" hidden>
+      <h2>System administration</h2>
+      <p class="muted">Group operations, the vector queue, QuickNote keys and fact-dispute review live in the Operations column on the right for quick access.</p>
+    </div>
+  </section>
+
+  <section class="col col-ops" aria-labelledby="ops-heading">
+    <h2 id="ops-heading">Operations &amp; Administration</h2>
+    <div class="card">
+      <h3>Groups and distillation</h3>
+      <label for="listener-group">Group</label>
+      <input id="listener-group" data-testid="listener-group" type="text" autocomplete="off">
+      <button id="listener-flush" data-testid="listener-flush" type="button">Distill now</button>
+      <pre id="listener-digest" data-testid="listener-digest" class="digest" tabindex="0" aria-label="Digest">No digest yet.</pre>
+    </div>
+    <div class="card">
+      <h3>Queue</h3>
+      <p id="listener-queue" data-testid="listener-queue" aria-live="polite">Not loaded.</p>
+    </div>
+    <div class="card">
+      <h3>QuickNote key</h3>
+      <div id="quicknote-key-box" data-testid="quicknote-key-box" aria-live="polite">
+        <p class="muted">Only the last 4 characters are shown.</p>
+        <button id="quicknote-rotate" type="button">Rotate key</button>
+        <p id="quicknote-result"></p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Vault branch ACL</h3>
+      <ul id="vault-branch-acl" data-testid="vault-branch-acl" aria-label="Vault tree and permissions"></ul>
+    </div>
+    <div class="card">
+      <h3>Fact disputes</h3>
+      <ul id="fact-dispute-queue" data-testid="fact-dispute-queue" aria-label="Fact dispute queue"></ul>
+    </div>
+  </section>
+</main>
+<script type="module" src="inspector/app.js"></script>
+</body>
+</html>

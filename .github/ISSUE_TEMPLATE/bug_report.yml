@@ -1,0 +1,66 @@
+name: Bug report
+description: Something does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please do not include secrets, tokens, encryption keys or personal data.
+        For security vulnerabilities, use a private security advisory instead of this form.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: A minimal sequence of commands or code that reproduces the problem.
+      placeholder: |
+        1. node bin/deepsea.mjs serve --db ./data/deepsea.db
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does it happen?
+      options:
+        - MCP server (stdio)
+        - HTTP API
+        - JavaScript SDK
+        - CLI
+        - Inspector / Studio UI
+        - Recall / retrieval quality
+        - Encryption / access control
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DeepSea Memory version or commit
+      placeholder: "1.0.0 or a commit SHA"
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      placeholder: "node --version"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "macOS 15 / Ubuntu 24.04 / Windows 11"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Redact secrets before pasting.
+      render: shell
