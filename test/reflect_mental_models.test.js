@@ -629,3 +629,24 @@ test('branch ACL on mental models, upsert revision increment, cascade by recordI
   assert.equal(fallbackRes.abstained, false);
   engine.setReflector(null);
 });
+
+test('HttpLlmReflector omits reasoning_effort when unset, sends it when set, and clamps timeoutMs', async (t) => {
+  const bodies = [];
+  const endpoint = await startMockLlmServer(t, async (_req, res, body) => {
+    bodies.push(body);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ synthesis: 'OK [r1]', citedRecordIds: ['r1'], contradictions: [] }) } }],
+    }));
+  });
+
+  const withoutEffort = new HttpLlmReflector({ endpoint, model: 'm1', timeoutMs: 10 });
+  assert.equal(withoutEffort.timeoutMs, 50);
+  await withoutEffort.synthesize({ query: 'q', evidenceItems: [{ recordId: 'r1', text: 'a' }] });
+  assert.equal(Object.hasOwn(bodies[0], 'reasoning_effort'), false);
+
+  const withEffort = new HttpLlmReflector({ endpoint, model: 'm1', reasoningEffort: 'low', timeoutMs: 999_999 });
+  assert.equal(withEffort.timeoutMs, 120_000);
+  await withEffort.synthesize({ query: 'q', evidenceItems: [{ recordId: 'r1', text: 'a' }] });
+  assert.equal(bodies[1].reasoning_effort, 'low');
+});

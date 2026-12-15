@@ -20,7 +20,7 @@ test('MCP: initialize, tools/list, tools/call ingest + recall; errors come back 
     'memory_reflect', 'memory_mental_model', 'memory_recall_layered', 'memory_browse', 'memory_drill_down',
     'memory_fact_record', 'memory_vault_write', 'memory_vault_pack', 'memory_distill_batch', 'memory_kg_as_of',
     'memory_person_consent', 'memory_person_profile',
-    'memory_ingest_media', 'memory_media_status', 'memory_scope_settings',
+    'memory_ingest_media', 'memory_media_status', 'memory_scope_settings', 'memory_handoff_save', 'memory_handoff_latest',
   ]);
   const ing = await handleMcpMessage(e, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'memory_ingest', arguments: { scopeId: 'acme', sourceId: 'm1', content: 'Kho Hà Nội nhập 40 bao gạo.', principalId: 'owner' } } }, ctx);
   assert.equal(ing.result.isError, false);

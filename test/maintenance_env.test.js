@@ -1,7 +1,7 @@
 // Env-driven feature flags and the scheduled consolidation + dreaming pass.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { featureConfigFromEnv, maintenanceIntervalFromEnv, startMaintenance } from '../src/maintenance.js';
+import { featureConfigFromEnv, gcDoneTtlDaysFromEnv, maintenanceIntervalFromEnv, startMaintenance } from '../src/maintenance.js';
 import { makeEngine } from './helpers.js';
 
 test('featureConfigFromEnv leaves engine defaults when unset or empty', () => {
@@ -134,4 +134,38 @@ test('stop() resolves only after the in-flight pass finishes and starts no furth
   assert.equal(dreamCalls, 0, 'no step starts after stop()');
   assert.equal(started, 1);
   engine.close();
+});
+
+test('gcDoneTtlDaysFromEnv defaults to 7, accepts 0..3650, rejects invalid, and startMaintenance emits maintenance_gc only when rows are deleted', async () => {
+  assert.equal(gcDoneTtlDaysFromEnv({}), 7);
+  assert.equal(gcDoneTtlDaysFromEnv({ DEEPSEA_GC_DONE_TTL_DAYS: '' }), 7);
+  assert.equal(gcDoneTtlDaysFromEnv({ DEEPSEA_GC_DONE_TTL_DAYS: '0' }), 0);
+  assert.equal(gcDoneTtlDaysFromEnv({ DEEPSEA_GC_DONE_TTL_DAYS: '30' }), 30);
+  for (const bad of ['-1', '1.5', 'abc', '3651']) {
+    assert.throws(() => gcDoneTtlDaysFromEnv({ DEEPSEA_GC_DONE_TTL_DAYS: bad }), /DEEPSEA_GC_DONE_TTL_DAYS/);
+  }
+  const engine = makeEngine({ grants: { s1: {} } });
+  const oldTs = Date.now() - 10 * 86_400_000;
+  engine.db.prepare(
+    `INSERT INTO embedding_retry_queue (id, scope_id, kind, payload_cipher, status, attempts, next_attempt_at, created_at, updated_at)
+     VALUES ('job_maint_gc_1', 's1', 'embed', 'cipher', 'done', 0, 0, ?, ?)`,
+  ).run(oldTs, oldTs);
+  const events = [];
+  const handle = startMaintenance(engine, {
+    scopes: ['s1'],
+    principalId: 'owner',
+    intervalMs: 10,
+    gcDoneTtlDays: 7,
+    log: (e) => events.push(e),
+  });
+  try {
+    await until(() => events.filter((e) => e.event === 'maintenance').length >= 6 && events.some((e) => e.event === 'maintenance_gc'));
+    const gcEvents = events.filter((e) => e.event === 'maintenance_gc');
+    assert.equal(gcEvents.length, 1, 'no log spam once done rows are cleared');
+    assert.equal(gcEvents[0].ok, true);
+    assert.equal(gcEvents[0].deleted.embedding_retry_queue, 1);
+  } finally {
+    await handle.stop();
+    engine.close();
+  }
 });

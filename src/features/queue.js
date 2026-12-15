@@ -9,6 +9,7 @@ import { randomId } from '../crypto.js';
 import { invalid, memoryError, plainError } from '../errors.js';
 import { vecToBlob } from '../encoder.js';
 import { checkId } from '../util.js';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const TABLES = new Set(['embedding_retry_queue', 'memory_queue']);
 const QUEUE_STMTS = new WeakMap();
@@ -232,6 +233,79 @@ export const queueMethods = {
       return { jobId, attempts, nextAttemptAt: t };
     }
     throw plainError('NOT_FOUND', 'job not found', { jobId });
+  },
+
+  /** Bounded batch cleanup of completed queue rows older than ttlDays (epoch ms). Safe for WAL & SQLITE_BUSY. */
+  async gcDoneJobs({ ttlDays = 7, batchSize = 1000, maxBatches = 20, pauseMs = 25, dryRun = false } = {}) {
+    const parsedTtl = Number(ttlDays);
+    const days = Number.isFinite(parsedTtl) ? Math.max(0, parsedTtl) : 7;
+    if (days <= 0) {
+      return {
+        dryRun: Boolean(dryRun),
+        ttlDays: 0,
+        skipped: true,
+        reason: 'disabled',
+        eligible: { embedding_retry_queue: 0, memory_queue: 0 },
+        deleted: { embedding_retry_queue: 0, memory_queue: 0 },
+        batches: 0,
+        busy: false,
+      };
+    }
+    const capBatch = Math.max(1, Math.min(5000, Math.trunc(Number(batchSize) || 1000)));
+    const capRuns = Math.max(1, Math.min(200, Math.trunc(Number(maxBatches) || 20)));
+    const pause = Math.max(0, Math.min(5000, Math.trunc(Number(pauseMs) || 0)));
+    const cutoff = this.now() - Math.floor(days * 86_400_000);
+    const eligible = { embedding_retry_queue: 0, memory_queue: 0 };
+    const deleted = { embedding_retry_queue: 0, memory_queue: 0 };
+    let batches = 0;
+    let busy = false;
+
+    for (const q of ['embedding_retry_queue', 'memory_queue']) {
+      if (dryRun) {
+        const row = this.db.prepare(`SELECT COUNT(*) AS n FROM ${q} WHERE status = 'done' AND updated_at < ?`).get(cutoff);
+        eligible[q] = Number(row?.n || 0);
+        continue;
+      }
+      let tableBatches = 0;
+      while (tableBatches < capRuns) {
+        let changes = 0;
+        try {
+          changes = this.tx(() => this.db.prepare(
+            `DELETE FROM ${q} WHERE id IN (
+              SELECT id FROM ${q} WHERE status = 'done' AND updated_at < ? ORDER BY updated_at ASC, id ASC LIMIT ?
+            )`,
+          ).run(cutoff, capBatch).changes);
+        } catch (err) {
+          if (/SQLITE_BUSY|database is locked/i.test(String(err?.message || err?.code || ''))) {
+            busy = true;
+            break;
+          }
+          throw err;
+        }
+        tableBatches += 1;
+        batches += 1;
+        deleted[q] += changes;
+        if (changes < capBatch) break;
+        if (pause > 0 && tableBatches < capRuns) await delay(pause);
+      }
+      if (busy) break;
+    }
+
+    const totalDeleted = deleted.embedding_retry_queue + deleted.memory_queue;
+    if (!dryRun && totalDeleted > 0 && typeof this.db?.exec === 'function') {
+      try { this.db.exec('PRAGMA wal_checkpoint(PASSIVE);'); } catch { /* ignore non-SQLite adapters */ }
+    }
+
+    return {
+      dryRun: Boolean(dryRun),
+      ttlDays: days,
+      cutoff,
+      skipped: false,
+      eligible,
+      deleted,
+      batches,
+      busy,
+    };
   },
 
   /** Background worker in the serve process. */

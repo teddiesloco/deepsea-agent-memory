@@ -17,7 +17,7 @@ import { runUpgradeBenchmarkSuite, formatBenchmarkMarkdown } from '../src/eval_s
 import { HttpLlmReflector } from '../src/features/reflect.js';
 import { HttpMediaClient } from '../src/features/media_client.js';
 import { createVectorBackend } from '../src/vector_backends.js';
-import { featureConfigFromEnv, maintenanceIntervalFromEnv, startMaintenance } from '../src/maintenance.js';
+import { featureConfigFromEnv, gcDoneTtlDaysFromEnv, maintenanceIntervalFromEnv, startMaintenance } from '../src/maintenance.js';
 import { migrateSqliteToPostgres } from '../src/storage/migrate_postgres.js';
 import {
   EmbeddingRouter,
@@ -40,12 +40,14 @@ const USAGE = `deepsea <command> [options]
   issue-batch    --count --scope [--mode]             Issue a batch of access tokens
   issue-client-key --client --scope [--days]        Issue a signed Ed25519 client access key
   bench          [--queries] [--concurrency] [--chunks] Measure recall p50/p95
-  init           <agent> [--dir] [--scope] [--db] [--url] [--launcher npx|bin] [--dry-run] Install agent configuration
+  init           <agent> [--dir] [--scope] [--db] [--url] [--launcher npx|bin] [--with-hooks] [--dry-run] Install agent configuration
                  (agent: claude-code, cursor, codex, antigravity, http-json, mcp-generic; --agent <name> also works)
   eval           [--full] [--format json|md]          Run the multi-axis v2 evaluation suite
   reflect        --scope --query [--save]             Synthesize knowledge & mental models
   migrate        --to postgres --from <db> [--pg-url] [--batch-size] [--dry-run] [--verify-only]
-                                                      Zero-plaintext SQLite -> PostgreSQL migration`;
+                                                      Zero-plaintext SQLite -> PostgreSQL migration
+  maintenance    gc|graph-prune [--db] [--dry-run|--apply] [--scope] [--ttl-days] [--batch-size] [--max-batches] [--pause-ms] [--records-per-batch] [--reset-cursor] [--budget]
+                                                      Bounded queue GC and resumable graph edge pruning`;
 
 class UsageError extends Error {}
 
@@ -56,11 +58,13 @@ function parseArgs(argv) {
     const a = rest[i];
     if (!a.startsWith('--')) {
       if (command === 'init' && flags.agent === undefined) { flags.agent = a; continue; }
+      if (command === 'maintenance' && flags.action === undefined) { flags.action = a; continue; }
       throw new UsageError(`unexpected argument: ${a}`);
     }
     const eq = a.indexOf('=');
+    const boolFlags = new Set(['--dry-run', '--apply', '--reset-cursor', '--verify-only', '--full', '--quiet', '--with-hooks', '--help']);
     if (eq > 0) flags[a.slice(2, eq)] = a.slice(eq + 1);
-    else if (a !== '--dry-run' && i + 1 < rest.length && !rest[i + 1].startsWith('--')) flags[a.slice(2)] = rest[++i];
+    else if (!boolFlags.has(a) && i + 1 < rest.length && !rest[i + 1].startsWith('--')) flags[a.slice(2)] = rest[++i];
     else flags[a.slice(2)] = true;
   }
   return { command, flags };
@@ -129,6 +133,8 @@ function engineFromEnv(flags, extra = {}) {
     reflector = new HttpLlmReflector({
       endpoint: env.DEEPSEA_REFLECT_URL,
       model: env.DEEPSEA_REFLECT_MODEL || undefined,
+      reasoningEffort: env.DEEPSEA_REFLECT_REASONING_EFFORT || '',
+      timeoutMs: Number(env.DEEPSEA_REFLECT_TIMEOUT_MS) || undefined,
       apiKey: env.DEEPSEA_REFLECT_API_KEY || '',
       allowRemote: env.DEEPSEA_REFLECT_ALLOW_REMOTE === '1' || env.DEEPSEA_REFLECT_ALLOW_REMOTE === 'true',
     });
@@ -144,6 +150,8 @@ function engineFromEnv(flags, extra = {}) {
         apiKey: env.DEEPSEA_MEDIA_API_KEY || '',
         visionModel: env.DEEPSEA_VISION_MODEL,
         transcribeModel: env.DEEPSEA_TRANSCRIBE_MODEL || '',
+        reasoningEffort: env.DEEPSEA_VISION_REASONING_EFFORT || env.DEEPSEA_MEDIA_REASONING_EFFORT || '',
+        timeoutMs: Number(env.DEEPSEA_MEDIA_TIMEOUT_MS) || undefined,
         allowRemote: env.DEEPSEA_MEDIA_ALLOW_REMOTE === '1' || env.DEEPSEA_MEDIA_ALLOW_REMOTE === 'true',
       });
     } catch (err) {
@@ -229,8 +237,10 @@ function readKeyMaterial(v) {
 const COMMANDS = {
   async serve(flags) {
     let maintenanceIntervalMs;
+    let gcDoneTtlDays;
     try {
       maintenanceIntervalMs = maintenanceIntervalFromEnv(process.env);
+      gcDoneTtlDays = gcDoneTtlDaysFromEnv(process.env);
     } catch (err) {
       throw new UsageError(err.message);
     }
@@ -256,6 +266,7 @@ const COMMANDS = {
         intervalMs: maintenanceIntervalMs,
         log,
         prewarmScopes,
+        gcDoneTtlDays,
       })
       : null;
     engine.purgeExpired();
@@ -431,6 +442,7 @@ const COMMANDS = {
       targetDir,
       launcher,
       dryRun: Boolean(flags['dry-run']),
+      withHooks: Boolean(flags['with-hooks']),
     };
     if (flags.scope && flags.scope !== true) opts.scopeId = String(flags.scope);
     if (flags.db && flags.db !== true) opts.dbPath = String(flags.db);
@@ -487,6 +499,77 @@ const COMMANDS = {
     });
     print(report);
     if (!report.ok) throw new Error(`migration verification found ${report.mismatches.length} mismatched table(s)`);
+  },
+
+  async maintenance(flags) {
+    const action = String(flags.action || '').trim().toLowerCase();
+    if (!['gc', 'graph-prune'].includes(action)) {
+      throw new UsageError("maintenance requires action 'gc' or 'graph-prune'");
+    }
+    const parseIntFlag = (name, fallback, min, max) => {
+      const raw = flags[name];
+      if (raw === undefined) return fallback;
+      if (raw === true || raw === '') throw new UsageError(`--${name} requires an integer in ${min}..${max}`);
+      const text = String(raw).trim();
+      const n = Number(text);
+      if (!/^\d+$/.test(text) || !Number.isSafeInteger(n) || n < min || n > max) {
+        throw new UsageError(`--${name} must be an integer in ${min}..${max} (got '${raw}')`);
+      }
+      return n;
+    };
+    const applyFlag = flags.apply === true || ['1', 'true', 'yes'].includes(String(flags.apply ?? '').trim().toLowerCase());
+    const dryRun = !(applyFlag && !flags['dry-run']);
+    let envTtlDays = 7;
+    if (action === 'gc' && flags['ttl-days'] === undefined) {
+      try {
+        envTtlDays = gcDoneTtlDaysFromEnv(process.env);
+      } catch (err) {
+        throw new UsageError(err.message);
+      }
+    }
+    const { engine, principalId } = engineFromEnv(flags);
+    try {
+      if (action === 'gc') {
+        const ttlDays = parseIntFlag('ttl-days', envTtlDays, 0, 3650);
+        const batchSize = parseIntFlag('batch-size', 1000, 1, 5000);
+        const maxBatches = parseIntFlag('max-batches', 20, 1, 200);
+        const pauseMs = parseIntFlag('pause-ms', 25, 0, 5000);
+        const res = await engine.gcDoneJobs({ ttlDays, batchSize, maxBatches, pauseMs, dryRun });
+        print(res);
+        return;
+      }
+      const scopeId = flags.scope && flags.scope !== true ? String(flags.scope) : undefined;
+      if (scopeId && !dryRun) ensureLocalScope(engine, scopeId, principalId);
+      const recordsPerBatch = parseIntFlag('records-per-batch', 200, 1, 500);
+      const pauseMs = parseIntFlag('pause-ms', 200, 0, 10_000);
+      const maxBatches = parseIntFlag('max-batches', 20, 1, 10_000);
+      const resetCursor = Boolean(flags['reset-cursor']);
+      let budget;
+      if (flags.budget !== undefined) {
+        if (flags.budget === true || flags.budget === '') throw new UsageError('--budget requires legacy or integer 8..256');
+        const bText = String(flags.budget).trim().toLowerCase();
+        if (bText !== 'legacy') {
+          const bNum = Number(bText);
+          if (!/^\d+$/.test(bText) || !Number.isSafeInteger(bNum) || bNum < 8 || bNum > 256) {
+            throw new UsageError(`--budget must be legacy or an integer in 8..256 (got '${flags.budget}')`);
+          }
+        }
+        budget = bText;
+      }
+      const res = await engine.pruneGraphEdges({
+        scopeId,
+        principalId,
+        dryRun,
+        recordsPerBatch,
+        pauseMs,
+        maxBatches,
+        resetCursor,
+        budget,
+      });
+      print(res);
+    } finally {
+      engine.close();
+    }
   },
 };
 

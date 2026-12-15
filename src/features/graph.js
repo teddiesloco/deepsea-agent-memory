@@ -2,7 +2,9 @@
 import { randomId } from '../crypto.js';
 import { extractEntities, fold, ngrams, splitSentences } from '../text.js';
 import { entityCountWeight } from '../ports/entity_query_scoring.js';
+import { invalid, plainError } from '../errors.js';
 import { clampLimit, toMs } from '../util.js';
+import { setTimeout as delay } from 'node:timers/promises';
 import { extractIdentifiers } from './recall.js';
 
 export const GRAPH_SCHEMA_SQL = `
@@ -33,6 +35,10 @@ export const RELATION_WEIGHTS = Object.freeze({
 });
 
 const MAX_ENTITIES_PER_CHUNK = 16;
+const DEFAULT_EDGE_BUDGET = 48;
+const DEFAULT_PAIR_BUDGET = Object.freeze({ causal: 4, references: 6, co_occurs: 10 });
+const DEFAULT_TEMPORAL_NEXT_MAX = 8;
+const MAX_EXPAND_PER_KEY = 64;
 const HOP_DECAY = 0.65;
 const MAX_SEED_RECORDS = 5;
 const MAX_ENTITIES_PER_SEED_RECORD = 16;
@@ -315,13 +321,72 @@ export function rankGraphCandidates(candidateMap, limit = 30) {
   return normalized.slice(0, maxResults);
 }
 
+/** Resolves the per-record directed edge budget (`48` default, `legacy`, or integer `8..256`). */
+export function resolveGraphEdgeBudget(rawBudget = process.env.DEEPSEA_GRAPH_EDGE_BUDGET) {
+  if (rawBudget === undefined || rawBudget === null || String(rawBudget).trim() === '') {
+    return {
+      mode: 'bounded',
+      totalRows: DEFAULT_EDGE_BUDGET,
+      pairBudget: { ...DEFAULT_PAIR_BUDGET },
+      temporalNextMax: DEFAULT_TEMPORAL_NEXT_MAX,
+    };
+  }
+  const text = String(rawBudget).trim().toLowerCase();
+  if (text === 'legacy') {
+    return {
+      mode: 'legacy',
+      totalRows: 256,
+      pairBudget: null,
+      temporalNextMax: MAX_ENTITIES_PER_CHUNK,
+    };
+  }
+  const parsed = Number(text);
+  if (!Number.isFinite(parsed)) {
+    return {
+      mode: 'bounded',
+      totalRows: DEFAULT_EDGE_BUDGET,
+      pairBudget: { ...DEFAULT_PAIR_BUDGET },
+      temporalNextMax: DEFAULT_TEMPORAL_NEXT_MAX,
+    };
+  }
+  const total = Math.min(256, Math.max(8, Math.trunc(parsed)));
+  if (total === DEFAULT_EDGE_BUDGET) {
+    return {
+      mode: 'bounded',
+      totalRows: DEFAULT_EDGE_BUDGET,
+      pairBudget: { ...DEFAULT_PAIR_BUDGET },
+      temporalNextMax: DEFAULT_TEMPORAL_NEXT_MAX,
+    };
+  }
+  const temporalNextMax = Math.max(1, Math.min(MAX_ENTITIES_PER_CHUNK, Math.round(total * (8 / 48))));
+  const maxPairs = Math.max(1, Math.floor((total - temporalNextMax) / 2));
+  let causal = Math.max(1, Math.round(maxPairs * 4 / 20));
+  let references = Math.max(0, Math.round(maxPairs * 6 / 20));
+  if (causal + references > maxPairs) references = Math.max(0, maxPairs - causal);
+  const coOccurs = Math.max(0, maxPairs - causal - references);
+  return {
+    mode: 'bounded',
+    totalRows: total,
+    pairBudget: { causal, references, co_occurs: coOccurs },
+    temporalNextMax,
+  };
+}
+
+function cmpPairLex(a, b) {
+  return (a.src < b.src ? -1 : (a.src > b.src ? 1 : 0))
+    || (a.dst < b.dst ? -1 : (a.dst > b.dst ? 1 : 0));
+}
+
 /**
- * Pure deterministic function (0-LLM): extracts entities, reference codes (HD-2026-..., ND-70, INV-..., PR #...),
- * [[wikilink]]s and relation edges (causal, references, co_occurs) with a per-passage entity cap.
+ * Pure deterministic edge planner: ranks extracted entities by salience and selects bounded,
+ * non-redundant causal / references / co_occurs pairs plus temporal_next entities within `budget`.
  */
-export function extractGraphRelations(text) {
+export function planRecordEdges(text, { budget } = {}) {
+  const cfg = budget && typeof budget === 'object' && 'mode' in budget
+    ? budget
+    : resolveGraphEdgeBudget(budget);
   const rawText = String(text ?? '').normalize('NFC');
-  if (!rawText.trim()) return { entities: [], references: [], edges: [] };
+  if (!rawText.trim()) return { entities: [], references: [], edges: [], temporalEntities: [], budget: cfg };
 
   const sentences = splitSentences(rawText);
   const effectiveSentences = sentences.length ? sentences : [{ text: rawText }];
@@ -376,12 +441,13 @@ export function extractGraphRelations(text) {
     sentenceRecords.push({ text: sent, nodes: [...refs, ...ents] });
   }
 
-  // Keep at most MAX_ENTITIES_PER_CHUNK of the most representative entities to prevent O(n^2) edge explosion.
+  // Keep at most MAX_ENTITIES_PER_CHUNK of the most representative entities.
   const rankedNodes = [...nodeMeta.values()].sort((a, b) =>
     Number(b.isRef) - Number(a.isRef)
     || b.count - a.count
     || b.wordCount - a.wordCount
-    || a.order - b.order);
+    || a.order - b.order
+    || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)));
 
   const keptNodes = rankedNodes.slice(0, MAX_ENTITIES_PER_CHUNK);
   const keptSet = new Set(keptNodes.map((n) => n.name));
@@ -389,83 +455,232 @@ export function extractGraphRelations(text) {
   const references = keptNodes.filter((n) => n.isRef).map((n) => n.name);
   const nonRefs = keptNodes.filter((n) => !n.isRef).map((n) => n.name);
 
-  const edgeMap = new Map();
-  const upsertEdge = (src, dst, relationType) => {
-    if (!src || !dst || src === dst) return;
-    if (!keptSet.has(src) || !keptSet.has(dst)) return;
-    const weight = RELATION_WEIGHTS[relationType];
-    const pairKey = src < dst ? `${src}\0${dst}` : `${dst}\0${src}`;
-    const prev = edgeMap.get(pairKey);
-    if (!prev || weight > prev.weight) {
-      edgeMap.set(pairKey, { src, dst, relationType, weight });
-    }
-  };
-
-  // Step 1: Causal & co-occurrence relations within each sentence.
-  for (const srec of sentenceRecords) {
-    const nodes = srec.nodes.filter((n) => keptSet.has(n));
-    if (nodes.length < 2) continue;
-    const causal = detectCausalConnector(srec.text);
-    if (causal) {
-      const leftPad = normalizePadded(causal.source.slice(0, causal.index));
-      const rightPad = normalizePadded(causal.source.slice(causal.end));
-      const leftNodes = [];
-      const rightNodes = [];
-      for (const n of nodes) {
-        const needle = ` ${n} `;
-        const inLeft = leftPad.includes(needle);
-        const inRight = rightPad.includes(needle);
-        if (inLeft && !inRight) leftNodes.push(n);
-        else if (inRight && !inLeft) rightNodes.push(n);
-        else if (inLeft && inRight) {
-          leftNodes.push(n);
-          rightNodes.push(n);
-        }
+  if (cfg.mode === 'legacy') {
+    const edgeMap = new Map();
+    const upsertEdge = (src, dst, relationType) => {
+      if (!src || !dst || src === dst) return;
+      if (!keptSet.has(src) || !keptSet.has(dst)) return;
+      const weight = RELATION_WEIGHTS[relationType];
+      const pairKey = src < dst ? `${src}\0${dst}` : `${dst}\0${src}`;
+      const prev = edgeMap.get(pairKey);
+      if (!prev || weight > prev.weight) {
+        edgeMap.set(pairKey, { src, dst, relationType, weight });
       }
-      if (leftNodes.length > 0 && rightNodes.length > 0) {
-        for (const l of leftNodes) {
-          for (const r of rightNodes) {
-            if (l === r) continue;
-            if (causal.reverse) upsertEdge(r, l, 'causal');
-            else upsertEdge(l, r, 'causal');
+    };
+
+    for (const srec of sentenceRecords) {
+      const nodes = srec.nodes.filter((n) => keptSet.has(n));
+      if (nodes.length < 2) continue;
+      const causal = detectCausalConnector(srec.text);
+      if (causal) {
+        const leftPad = normalizePadded(causal.source.slice(0, causal.index));
+        const rightPad = normalizePadded(causal.source.slice(causal.end));
+        const leftNodes = [];
+        const rightNodes = [];
+        for (const n of nodes) {
+          const needle = ` ${n} `;
+          const inLeft = leftPad.includes(needle);
+          const inRight = rightPad.includes(needle);
+          if (inLeft && !inRight) leftNodes.push(n);
+          else if (inRight && !inLeft) rightNodes.push(n);
+          else if (inLeft && inRight) {
+            leftNodes.push(n);
+            rightNodes.push(n);
           }
         }
-        for (let i = 0; i < leftNodes.length; i += 1) {
-          for (let j = i + 1; j < leftNodes.length; j += 1) upsertEdge(leftNodes[i], leftNodes[j], 'co_occurs');
-        }
-        for (let i = 0; i < rightNodes.length; i += 1) {
-          for (let j = i + 1; j < rightNodes.length; j += 1) upsertEdge(rightNodes[i], rightNodes[j], 'co_occurs');
+        if (leftNodes.length > 0 && rightNodes.length > 0) {
+          for (const l of leftNodes) {
+            for (const r of rightNodes) {
+              if (l === r) continue;
+              if (causal.reverse) upsertEdge(r, l, 'causal');
+              else upsertEdge(l, r, 'causal');
+            }
+          }
+          for (let i = 0; i < leftNodes.length; i += 1) {
+            for (let j = i + 1; j < leftNodes.length; j += 1) upsertEdge(leftNodes[i], leftNodes[j], 'co_occurs');
+          }
+          for (let i = 0; i < rightNodes.length; i += 1) {
+            for (let j = i + 1; j < rightNodes.length; j += 1) upsertEdge(rightNodes[i], rightNodes[j], 'co_occurs');
+          }
+        } else {
+          for (let i = 0; i < nodes.length; i += 1) {
+            for (let j = i + 1; j < nodes.length; j += 1) upsertEdge(nodes[i], nodes[j], 'causal');
+          }
         }
       } else {
         for (let i = 0; i < nodes.length; i += 1) {
-          for (let j = i + 1; j < nodes.length; j += 1) upsertEdge(nodes[i], nodes[j], 'causal');
+          for (let j = i + 1; j < nodes.length; j += 1) upsertEdge(nodes[i], nodes[j], 'co_occurs');
+        }
+      }
+    }
+
+    for (const ent of nonRefs) {
+      for (const ref of references) upsertEdge(ent, ref, 'references');
+    }
+    for (let i = 0; i < references.length; i += 1) {
+      for (let j = i + 1; j < references.length; j += 1) upsertEdge(references[i], references[j], 'references');
+    }
+    for (let i = 0; i < entities.length; i += 1) {
+      for (let j = i + 1; j < entities.length; j += 1) upsertEdge(entities[i], entities[j], 'co_occurs');
+    }
+
+    const edges = [...edgeMap.values()].sort((a, b) => b.weight - a.weight || cmpPairLex(a, b));
+    return { entities, references, edges, temporalEntities: entities, budget: cfg };
+  }
+
+  // Bounded salience-driven planner: causal > references > co_occurs.
+  const bySalience = [...keptNodes].sort((a, b) =>
+    b.count - a.count
+    || a.order - b.order
+    || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)));
+  const salScore = new Map();
+  for (let i = 0; i < bySalience.length; i += 1) {
+    const n = bySalience[i];
+    salScore.set(n.name, n.count * 1000 + Math.max(0, 100 - n.order) + (MAX_ENTITIES_PER_CHUNK - i));
+  }
+  const salOf = (name) => salScore.get(name) || 1;
+  const pairIdOf = (a, b) => (a < b ? `${a}\0${b}` : `${b}\0${a}`);
+
+  const causalPool = new Map();
+  const sentenceChain = [];
+  for (const srec of sentenceRecords) {
+    const nodes = srec.nodes.filter((n) => keptSet.has(n));
+    if (nodes.length < 2) continue;
+    for (let i = 0; i + 1 < nodes.length; i += 1) {
+      if (nodes[i] !== nodes[i + 1]) sentenceChain.push([nodes[i], nodes[i + 1]]);
+    }
+    const causal = detectCausalConnector(srec.text);
+    if (!causal) continue;
+    const leftPad = normalizePadded(causal.source.slice(0, causal.index));
+    const rightPad = normalizePadded(causal.source.slice(causal.end));
+    const leftNodes = [];
+    const rightNodes = [];
+    for (const n of nodes) {
+      const needle = ` ${n} `;
+      const inLeft = leftPad.includes(needle);
+      const inRight = rightPad.includes(needle);
+      if (inLeft && !inRight) leftNodes.push(n);
+      else if (inRight && !inLeft) rightNodes.push(n);
+      else if (inLeft && inRight) {
+        leftNodes.push(n);
+        rightNodes.push(n);
+      }
+    }
+    const addCausal = (src, dst) => {
+      if (!src || !dst || src === dst) return;
+      const pid = pairIdOf(src, dst);
+      if (!causalPool.has(pid)) causalPool.set(pid, { src, dst, score: salOf(src) * salOf(dst) });
+    };
+    if (leftNodes.length > 0 && rightNodes.length > 0) {
+      for (const l of leftNodes) {
+        for (const r of rightNodes) {
+          if (l === r) continue;
+          if (causal.reverse) addCausal(r, l);
+          else addCausal(l, r);
         }
       }
     } else {
       for (let i = 0; i < nodes.length; i += 1) {
-        for (let j = i + 1; j < nodes.length; j += 1) upsertEdge(nodes[i], nodes[j], 'co_occurs');
+        for (let j = i + 1; j < nodes.length; j += 1) addCausal(nodes[i], nodes[j]);
       }
     }
   }
 
-  // Step 2: Reference relations between entities and codes / [[wikilink]]s in the same passage.
-  for (const ent of nonRefs) {
-    for (const ref of references) upsertEdge(ent, ref, 'references');
-  }
-  for (let i = 0; i < references.length; i += 1) {
-    for (let j = i + 1; j < references.length; j += 1) upsertEdge(references[i], references[j], 'references');
+  const usedPairs = new Set();
+  const chosenEdges = [];
+
+  // 1. Causal pairs (top by sal(a)*sal(b))
+  const sortedCausal = [...causalPool.values()].sort((a, b) => b.score - a.score || cmpPairLex(a, b));
+  for (const c of sortedCausal) {
+    if (chosenEdges.length >= cfg.pairBudget.causal) break;
+    const pid = pairIdOf(c.src, c.dst);
+    if (usedPairs.has(pid)) continue;
+    usedPairs.add(pid);
+    chosenEdges.push({ src: c.src, dst: c.dst, relationType: 'causal', weight: RELATION_WEIGHTS.causal });
   }
 
-  // Step 3: Co-occurrence between entities in the same text passage (does not downgrade causal/references).
-  for (let i = 0; i < entities.length; i += 1) {
-    for (let j = i + 1; j < entities.length; j += 1) upsertEdge(entities[i], entities[j], 'co_occurs');
+  // 2. References pairs: prioritize nonRef<->ref links (up to 2 top nonRefs per ref), then chain across refs (no clique).
+  const sortedNonRefs = [...nonRefs].sort((a, b) => salOf(b) - salOf(a) || (a < b ? -1 : 1));
+  const sortedRefs = [...references].sort((a, b) => salOf(b) - salOf(a) || (a < b ? -1 : 1));
+  const entRefPairs = [];
+  const refChainPairs = [];
+  const seenRefPids = new Set();
+  const pushRefCand = (targetList, src, dst) => {
+    if (!src || !dst || src === dst) return;
+    const pid = pairIdOf(src, dst);
+    if (usedPairs.has(pid) || seenRefPids.has(pid)) return;
+    seenRefPids.add(pid);
+    targetList.push({ src, dst, score: salOf(src) * salOf(dst) });
+  };
+  for (let k = 0; k < 2 && k < sortedNonRefs.length; k += 1) {
+    const ent = sortedNonRefs[k];
+    for (const ref of sortedRefs) pushRefCand(entRefPairs, ent, ref);
+  }
+  entRefPairs.sort((a, b) => b.score - a.score || cmpPairLex(a, b));
+  for (let i = 0; i + 1 < sortedRefs.length; i += 1) {
+    pushRefCand(refChainPairs, sortedRefs[i], sortedRefs[i + 1]);
+  }
+  const sortedRefCands = [...entRefPairs, ...refChainPairs];
+  let refAdded = 0;
+  for (const c of sortedRefCands) {
+    if (refAdded >= cfg.pairBudget.references) break;
+    const pid = pairIdOf(c.src, c.dst);
+    if (usedPairs.has(pid)) continue;
+    usedPairs.add(pid);
+    chosenEdges.push({ src: c.src, dst: c.dst, relationType: 'references', weight: RELATION_WEIGHTS.references });
+    refAdded += 1;
   }
 
-  const edges = [...edgeMap.values()].sort((a, b) =>
-    b.weight - a.weight
-    || (a.src < b.src ? -1 : (a.src > b.src ? 1 : 0))
-    || (a.dst < b.dst ? -1 : (a.dst > b.dst ? 1 : 0)));
+  // 3. Co-occurrence pairs: (a) sentence adjacent chain, (b) top-salience star (4 neighbors), (c) salience fill.
+  const coPool = [];
+  const seenCo = new Set();
+  const pushCo = (src, dst) => {
+    if (!src || !dst || src === dst) return;
+    const pid = pairIdOf(src, dst);
+    if (usedPairs.has(pid) || seenCo.has(pid)) return;
+    seenCo.add(pid);
+    coPool.push({ src, dst });
+  };
+  for (const [a, b] of sentenceChain) pushCo(a, b);
+  if (bySalience.length > 1) {
+    const hub = bySalience[0].name;
+    for (const neighbor of bySalience.slice(1, 5)) pushCo(hub, neighbor.name);
+  }
+  const fillPairs = [];
+  for (let i = 0; i < bySalience.length; i += 1) {
+    for (let j = i + 1; j < bySalience.length; j += 1) {
+      const a = bySalience[i].name;
+      const b = bySalience[j].name;
+      const pid = pairIdOf(a, b);
+      if (!usedPairs.has(pid) && !seenCo.has(pid)) {
+        fillPairs.push({ src: a, dst: b, score: salOf(a) * salOf(b) });
+      }
+    }
+  }
+  fillPairs.sort((a, b) => b.score - a.score || cmpPairLex(a, b));
+  for (const c of fillPairs) pushCo(c.src, c.dst);
 
+  let coAdded = 0;
+  for (const c of coPool) {
+    if (coAdded >= cfg.pairBudget.co_occurs) break;
+    const pid = pairIdOf(c.src, c.dst);
+    if (usedPairs.has(pid)) continue;
+    usedPairs.add(pid);
+    chosenEdges.push({ src: c.src, dst: c.dst, relationType: 'co_occurs', weight: RELATION_WEIGHTS.co_occurs });
+    coAdded += 1;
+  }
+
+  const edges = chosenEdges.sort((a, b) => b.weight - a.weight || cmpPairLex(a, b));
+  const temporalEntities = bySalience.slice(0, cfg.temporalNextMax).map((n) => n.name);
+  return { entities, references, edges, temporalEntities, budget: cfg };
+}
+
+/**
+ * Pure deterministic function (0-LLM): extracts entities, reference codes (HD-2026-..., ND-70, INV-..., PR #...),
+ * [[wikilink]]s and relation edges (causal, references, co_occurs) bounded by edge budget.
+ */
+export function extractGraphRelations(text, opts = {}) {
+  const { entities, references, edges } = planRecordEdges(text, opts);
   return { entities, references, edges };
 }
 
@@ -475,6 +690,38 @@ function compareRecency(a, b) {
   if (a.sortDate !== b.sortDate) return a.sortDate - b.sortDate;
   if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
   return a.rid - b.rid;
+}
+
+function buildUndirectedEdgeRows({ scopeId, recordId, edges, eventDate, now, keyOf }) {
+  const resolvedEventDate = toMs(eventDate) ?? null;
+  const rows = [];
+  for (const edge of edges) {
+    const srcKey = keyOf(edge.src);
+    const dstKey = keyOf(edge.dst);
+    rows.push(
+      [randomId('edg'), scopeId, srcKey, dstKey, edge.relationType, recordId, null, resolvedEventDate, edge.weight, now, now],
+      [randomId('edg'), scopeId, dstKey, srcKey, edge.relationType, recordId, null, resolvedEventDate, edge.weight, now, now],
+    );
+  }
+  return { rows, resolvedEventDate };
+}
+
+function insertEdgeRows(stmts, pendingEdges) {
+  const n = pendingEdges.length;
+  let ei = 0;
+  while (ei + 4 <= n) {
+    stmts.insEdge4.run(...pendingEdges[ei], ...pendingEdges[ei + 1], ...pendingEdges[ei + 2], ...pendingEdges[ei + 3]);
+    ei += 4;
+  }
+  while (ei + 2 <= n) {
+    stmts.insEdge2.run(...pendingEdges[ei], ...pendingEdges[ei + 1]);
+    ei += 2;
+  }
+  while (ei < n) {
+    stmts.insEdge.run(...pendingEdges[ei]);
+    ei += 1;
+  }
+  return n;
 }
 
 export const graphMethods = {
@@ -496,7 +743,7 @@ export const graphMethods = {
    */
   indexRecordGraph(scopeId, recordId, text, eventDate = null, opts = null) {
     this.ensureGraphSchema();
-    const rel = extractGraphRelations(text);
+    const rel = planRecordEdges(text, { budget: opts?.edgeBudget });
     const t = this.now();
     const stmts = getGraphStmts(this.db);
     const isNewRecord = Boolean(opts?.isNewRecord);
@@ -520,15 +767,14 @@ export const graphMethods = {
         return k;
       };
 
-      const pendingEdges = [];
-      for (const edge of rel.edges) {
-        const srcKey = keyOf(edge.src);
-        const dstKey = keyOf(edge.dst);
-        pendingEdges.push(
-          [randomId('edg'), scopeId, srcKey, dstKey, edge.relationType, recordId, null, resolvedEventDate, edge.weight, t, t],
-          [randomId('edg'), scopeId, dstKey, srcKey, edge.relationType, recordId, null, resolvedEventDate, edge.weight, t, t],
-        );
-      }
+      const { rows: pendingEdges } = buildUndirectedEdgeRows({
+        scopeId,
+        recordId,
+        edges: rel.edges,
+        eventDate: resolvedEventDate,
+        now: t,
+        keyOf,
+      });
 
       // Link the temporal_next chain to the immediately preceding active record of each main entity.
       const allowPrivatePrior = isPrivateRec ? 1 : 0;
@@ -542,7 +788,7 @@ export const graphMethods = {
       const hints = hintState?.hints || null;
       const curMeta = { recordId, sortDate: curSortDate, createdAt: curCreatedAt, rid: curRid };
 
-      for (const name of rel.entities) {
+      for (const name of (rel.temporalEntities || rel.entities)) {
         const entityKey = keyOf(name);
         let prior = null;
         const hint = hints && !isPrivateRec ? hints.get(entityKey) : null;
@@ -589,20 +835,7 @@ export const graphMethods = {
         }
       }
 
-      const edgesInserted = pendingEdges.length;
-      let ei = 0;
-      while (ei + 4 <= edgesInserted) {
-        stmts.insEdge4.run(...pendingEdges[ei], ...pendingEdges[ei + 1], ...pendingEdges[ei + 2], ...pendingEdges[ei + 3]);
-        ei += 4;
-      }
-      while (ei + 2 <= edgesInserted) {
-        stmts.insEdge2.run(...pendingEdges[ei], ...pendingEdges[ei + 1]);
-        ei += 2;
-      }
-      while (ei < edgesInserted) {
-        stmts.insEdge.run(...pendingEdges[ei]);
-        ei += 1;
-      }
+      const edgesInserted = insertEdgeRows(stmts, pendingEdges);
 
       if (edgesInserted > 0) {
         clearDegreeCache(this.db, scopeId);
@@ -779,6 +1012,7 @@ export const graphMethods = {
       if (!activeFrontier.length) break;
 
       const perKeyCap = Math.min(
+        MAX_EXPAND_PER_KEY,
         hopEdgeCap,
         Math.max(4, Math.ceil((hopEdgeCap * 1.5) / Math.max(1, activeFrontier.length))),
       );
@@ -950,5 +1184,225 @@ export const graphMethods = {
     ).get(scopeId).n;
 
     return { scopeId, edgesTotal, byRelation, indexedRecords };
+  },
+
+  /**
+   * Resumable opt-in batch pruner for legacy over-budget records (`entity_edges` > edge budget).
+   * SQLite only (uses `rowid` monotonic cursor, `INDEXED BY`, and `LIMIT -1 OFFSET`).
+   * Preserves `temporal_next` links up to `temporalNextMax` and recomputes bounded causal/references/co_occurs deterministically.
+   */
+  async pruneGraphEdges({
+    scopeId,
+    principalId,
+    dryRun = true,
+    recordsPerBatch = 200,
+    pauseMs = 200,
+    maxBatches = 20,
+    resetCursor = false,
+    budget,
+  } = {}) {
+    if (this.storage && this.storage !== 'sqlite') {
+      throw invalid('graph-prune is supported on SQLite storage only', { storage: this.storage });
+    }
+    if (scopeId) {
+      this.acl(principalId, scopeId, dryRun ? 'r' : 'rw');
+    } else {
+      if (typeof principalId !== 'string' || !principalId) {
+        throw plainError('UNAUTHORIZED', 'principal is required');
+      }
+      if (!this.isOwner(principalId)) {
+        throw plainError('ADMIN_REQUIRED', 'owner permission required for cross-scope graph prune');
+      }
+    }
+    this.ensureGraphSchema();
+    const cfg = budget && typeof budget === 'object' && 'mode' in budget
+      ? budget
+      : resolveGraphEdgeBudget(budget);
+    const recBatchCap = Math.max(1, Math.min(500, Math.trunc(Number(recordsPerBatch) || 200)));
+    const batchRuns = Math.max(1, Math.min(10_000, Math.trunc(Number(maxBatches) || 20)));
+    const pause = Math.max(0, Math.min(10_000, Math.trunc(Number(pauseMs) || 0)));
+    const cursorKey = scopeId ? `graph_prune_cursor:${scopeId}` : 'graph_prune_cursor';
+
+    if (!dryRun && resetCursor) {
+      this.db.prepare('DELETE FROM schema_meta WHERE key = ?').run(cursorKey);
+    }
+
+    let cursorRid = 0;
+    if (!(dryRun && resetCursor)) {
+      const saved = this.db.prepare('SELECT value FROM schema_meta WHERE key = ?').get(cursorKey)?.value;
+      const parsedRid = Number(saved);
+      if (Number.isInteger(parsedRid) && parsedRid >= 0) cursorRid = parsedRid;
+    }
+
+    const selectBatchStmt = scopeId
+      ? this.db.prepare(
+          `SELECT rowid AS rid, id, scope_id, text_cipher, event_date
+           FROM memory_records
+           WHERE scope_id = ? AND rowid > ? AND retracted_at IS NULL AND superseded_at IS NULL
+           ORDER BY rowid ASC LIMIT ?`,
+        )
+      : this.db.prepare(
+          `SELECT rowid AS rid, id, scope_id, text_cipher, event_date
+           FROM memory_records
+           WHERE rowid > ? AND retracted_at IS NULL AND superseded_at IS NULL
+           ORDER BY rowid ASC LIMIT ?`,
+        );
+    const countRecStmt = this.db.prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN relation_type = 'temporal_next' THEN 1 ELSE 0 END) AS temporal
+       FROM entity_edges INDEXED BY entity_edges_rec
+       WHERE scope_id = ? AND record_id = ?`,
+    );
+    const delNonTemporalStmt = this.db.prepare(
+      `DELETE FROM entity_edges WHERE scope_id = ? AND record_id = ? AND relation_type != 'temporal_next'`,
+    );
+    const trimTemporalStmt = this.db.prepare(
+      `DELETE FROM entity_edges
+       WHERE id IN (
+         SELECT id FROM entity_edges
+         WHERE scope_id = ? AND record_id = ? AND relation_type = 'temporal_next'
+         ORDER BY weight DESC, updated_at DESC, id ASC
+         LIMIT -1 OFFSET ?
+       )`,
+    );
+    const upsertCursorStmt = this.db.prepare(
+      `INSERT INTO schema_meta (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    );
+    const delCursorStmt = this.db.prepare('DELETE FROM schema_meta WHERE key = ?');
+    const stmts = getGraphStmts(this.db);
+
+    let batches = 0;
+    let recordsScanned = 0;
+    let recordsOverBudget = 0;
+    let recordsPruned = 0;
+    let recordsSkippedDecode = 0;
+    let currentEdgesOnOverBudget = 0;
+    let estimatedRemovedEdges = 0;
+    let edgesDeleted = 0;
+    let edgesInserted = 0;
+    let busy = false;
+    let exhausted = false;
+
+    for (let b = 0; b < batchRuns; b += 1) {
+      const rows = scopeId
+        ? selectBatchStmt.all(scopeId, cursorRid, recBatchCap)
+        : selectBatchStmt.all(cursorRid, recBatchCap);
+
+      if (!rows.length) {
+        exhausted = true;
+        break;
+      }
+      batches += 1;
+
+      for (const row of rows) {
+        recordsScanned += 1;
+        cursorRid = Number(row.rid);
+        const counts = countRecStmt.get(row.scope_id, row.id);
+        const total = Number(counts?.total || 0);
+        const temporal = Number(counts?.temporal || 0);
+        if (total <= cfg.totalRows) continue;
+
+        let plain;
+        try {
+          plain = this.dec(row.scope_id, row.id, row.text_cipher);
+        } catch {
+          recordsSkippedDecode += 1;
+          continue;
+        }
+
+        recordsOverBudget += 1;
+        currentEdgesOnOverBudget += total;
+        const rel = planRecordEdges(plain, { budget: cfg });
+        const keptTemporal = Math.min(temporal, cfg.temporalNextMax);
+        const targetCount = rel.edges.length * 2 + keptTemporal;
+        estimatedRemovedEdges += Math.max(0, total - targetCount);
+
+        if (dryRun) continue;
+
+        const keyCache = new Map();
+        const keyOf = (name) => {
+          let k = keyCache.get(name);
+          if (!k) {
+            k = this.ik(`n:${name}`);
+            keyCache.set(name, k);
+          }
+          return k;
+        };
+        const t = this.now();
+        const { rows: pendingEdges } = buildUndirectedEdgeRows({
+          scopeId: row.scope_id,
+          recordId: row.id,
+          edges: rel.edges,
+          eventDate: row.event_date,
+          now: t,
+          keyOf,
+        });
+
+        try {
+          const delta = this.tx(() => {
+            let delCount = delNonTemporalStmt.run(row.scope_id, row.id).changes;
+            delCount += trimTemporalStmt.run(row.scope_id, row.id, cfg.temporalNextMax).changes;
+            const nIns = insertEdgeRows(stmts, pendingEdges);
+            return { delCount, nIns };
+          });
+          recordsPruned += 1;
+          edgesDeleted += delta.delCount;
+          edgesInserted += delta.nIns;
+          clearDegreeCache(this.db, row.scope_id);
+        } catch (err) {
+          if (/SQLITE_BUSY|database is locked/i.test(String(err?.message || err?.code || ''))) {
+            busy = true;
+            break;
+          }
+          throw err;
+        }
+      }
+
+      if (busy) break;
+
+      if (rows.length < recBatchCap) exhausted = true;
+
+      if (!dryRun) {
+        try {
+          if (exhausted) delCursorStmt.run(cursorKey);
+          else upsertCursorStmt.run(cursorKey, String(cursorRid));
+        } catch (err) {
+          if (/SQLITE_BUSY|database is locked/i.test(String(err?.message || err?.code || ''))) {
+            busy = true;
+            break;
+          }
+          throw err;
+        }
+        if ((b + 1) % 10 === 0 && typeof this.db?.exec === 'function') {
+          try { this.db.exec('PRAGMA wal_checkpoint(PASSIVE);'); } catch { /* ignore */ }
+        }
+      }
+
+      if (exhausted) break;
+      if (!dryRun && pause > 0 && b + 1 < batchRuns) await delay(pause);
+    }
+
+    if (!dryRun && (edgesDeleted > 0 || edgesInserted > 0) && typeof this.db?.exec === 'function') {
+      try { this.db.exec('PRAGMA wal_checkpoint(PASSIVE);'); } catch { /* ignore */ }
+    }
+
+    return {
+      dryRun: Boolean(dryRun),
+      scopeId: scopeId || null,
+      budget: cfg.totalRows,
+      batches,
+      recordsScanned,
+      recordsOverBudget,
+      recordsPruned,
+      recordsSkippedDecode,
+      currentEdgesOnOverBudget,
+      estimatedRemovedEdges,
+      edgesDeleted,
+      edgesInserted,
+      cursor: exhausted ? null : String(cursorRid),
+      exhausted,
+      busy,
+    };
   },
 };

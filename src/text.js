@@ -252,3 +252,16 @@ export function enStem(folded) {
 export function escapeXml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+/** Formats a single <evidence> XML element using consistent attribute escaping. */
+export function formatEvidenceBlock(item, text, { layer = null, datedLines = false, includeHandlesInContext = false } = {}) {
+  const body = datedLines && item.eventDate ? `[${item.eventDate}] ${text}` : text;
+  const scopeAttr = item.scopeId ? ` scope="${escapeXml(item.scopeId)}"` : '';
+  const srcId = escapeXml(item.source?.sourceId ?? '');
+  const rev = escapeXml(String(item.source?.revision ?? ''));
+  const recId = escapeXml(item.recordId ?? '');
+  const levelAttr = layer ? ` level="${escapeXml(layer)}"` : '';
+  const dateAttr = item.eventDate ? ` date="${escapeXml(item.eventDate)}"` : '';
+  const handleAttr = includeHandlesInContext && item.evidenceHandle ? ` handle="${escapeXml(item.evidenceHandle)}"` : '';
+  return `<evidence${scopeAttr} source="${srcId}@${rev}" record="${recId}"${levelAttr}${dateAttr}${handleAttr}>${escapeXml(body)}</evidence>\n`;
+}

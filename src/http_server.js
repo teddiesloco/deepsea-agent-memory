@@ -1,10 +1,11 @@
 // HTTP API /api/deepsea. Guardrails in order: authentication → rate limit → payload ceiling → parameter sanitizing → dispatch.
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorBody, invalid, plainError, statusCode } from './errors.js';
 import { safeEqual, verifyClientKey } from './crypto.js';
-import { inspect } from './purity_gate.js';
+import { inspect, redactSensitiveOutput } from './purity_gate.js';
 import { estimateTokens, layerChunks } from './text.js';
 import { parseTimeWindow, ymd } from './time_window.js';
 import { buildInstallKit, PACKAGE_ROOT } from './install_kit.js';
@@ -12,6 +13,9 @@ import { assertNotBusinessDomain, clientIdentity, normalizeRoutePath } from './l
 import { clampLimit } from './util.js';
 import { dispatchLegacyRoute, formatLegacyRecallProjection } from './http_legacy_adapter.js';
 import { extractDocument } from './doc_extractor.js';
+import { compressTextHeadroom } from './features/headroom.js';
+import { evaluateCompressionProbes } from './features/compression_probes.js';
+import { handleMcpPayload, LATEST_MCP_PROTOCOL_VERSION, negotiateProtocolVersion } from './mcp_server.js';
 
 export const BASE = '/api/deepsea';
 export const PAYLOAD_LIMITS = Object.freeze({ client: 262_144, internal: 1_048_576 });
@@ -125,8 +129,17 @@ function routes(engine, opts) {
     'GET /lessons/list': (p, a) => engine.listLessons({
       ...actor(a, p),
       includeSuperseded: p.includeSuperseded === true || p.includeSuperseded === 'true' || p.includeSuperseded === '1',
+      sortBy: p.sortBy !== undefined && p.sortBy !== '' ? String(p.sortBy) : undefined,
+      needsEscalationOnly: p.needsEscalationOnly !== undefined && p.needsEscalationOnly !== ''
+        ? (p.needsEscalationOnly === true || p.needsEscalationOnly === 'true' || p.needsEscalationOnly === '1')
+        : undefined,
+      minRecurrence: p.minRecurrence !== undefined && p.minRecurrence !== '' ? Number(p.minRecurrence) : undefined,
+      escalationThreshold: p.escalationThreshold !== undefined && p.escalationThreshold !== '' ? Number(p.escalationThreshold) : undefined,
     }),
     'POST /lessons/outcome': (p, a) => engine.recordLessonOutcome(actor(a, p)),
+    'POST /handoff/save': (p, a) => engine.saveContinuationHandoff(actor(a, p)),
+    'GET /handoff/latest': (p, a) => engine.latestContinuationHandoff({ ...actor(a, p), deviceLocal: false }),
+    'GET /handoff/list': (p, a) => engine.listContinuationHandoffs({ ...actor(a, p), deviceLocal: false }),
     'POST /groups/upsert': (p, a) => engine.upsertGroup(actor(a, p)),
     'POST /groups/buffer': (p, a) => engine.bufferGroupMessages(actor(a, p)),
     'POST /groups/flush': (p, a) => engine.flushGroup(actor(a, p)),
@@ -242,7 +255,16 @@ function routes(engine, opts) {
           const w = parseTimeWindow(text, engine.now(), engine.tzHours);
           return { op: p.op, window: w ? { start: ymd(w.start, engine.tzHours), end: ymd(w.end - 1, engine.tzHours), matched: w.matched } : null };
         }
-        default: throw invalid("op must be 'inspect' | 'tokens' | 'chunks' | 'timeWindow'");
+        case 'headroom':
+          return { op: p.op, ...compressTextHeadroom(text, p) };
+        case 'redact':
+          return { op: p.op, ...redactSensitiveOutput(text) };
+        case 'compressionProbes':
+          if (typeof p.compressedText !== 'string') {
+            throw invalid('compressedText must be a string', { field: 'compressedText' });
+          }
+          return { op: p.op, ...evaluateCompressionProbes(text, p.compressedText, { ...(p.maxProbes !== undefined ? { maxProbes: Number(p.maxProbes) } : {}) }) };
+        default: throw invalid("op must be 'inspect' | 'tokens' | 'chunks' | 'timeWindow' | 'headroom' | 'redact' | 'compressionProbes'");
       }
     },
   };
@@ -367,6 +389,146 @@ export function createHttpHandler(engine, o = {}) {
     return null;
   }
 
+  const MCP_LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  const MAX_MCP_SESSIONS = 256;
+  const MCP_SESSION_TTL_MS = 30 * 60 * 1000;
+  const mcpClock = o.now || Date.now;
+  const allowedMcpOrigins = new Set(Array.isArray(o.allowedMcpOrigins) ? o.allowedMcpOrigins : []);
+  const mcpSessions = new Map();
+
+  function isAllowedMcpOrigin(originHeader) {
+    if (originHeader === undefined || originHeader === '') return true;
+    let parsed;
+    try { parsed = new URL(String(originHeader)); } catch { return false; }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (allowedMcpOrigins.has(parsed.origin)) return true;
+    const host = parsed.hostname.toLowerCase();
+    return MCP_LOOPBACK_HOSTS.has(host);
+  }
+
+  function evictExpiredMcpSessions(nowMs) {
+    for (const [sid, meta] of mcpSessions) {
+      if (nowMs - meta.lastSeenAt > MCP_SESSION_TTL_MS) mcpSessions.delete(sid);
+    }
+  }
+
+  function enforceMcpSessionCapacity() {
+    while (mcpSessions.size >= MAX_MCP_SESSIONS) {
+      let oldestKey = null;
+      let oldestSeen = Infinity;
+      for (const [sid, meta] of mcpSessions) {
+        if (meta.lastSeenAt < oldestSeen) {
+          oldestSeen = meta.lastSeenAt;
+          oldestKey = sid;
+        }
+      }
+      if (oldestKey === null) break;
+      mcpSessions.delete(oldestKey);
+    }
+  }
+
+  async function handleStreamableMcp(req, res, auth, limit) {
+    const originHeader = req.headers.origin;
+    if (!isAllowedMcpOrigin(originHeader)) {
+      res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ code: 'FORBIDDEN_ORIGIN', error: 'FORBIDDEN_ORIGIN', message: 'origin not allowed' }));
+      return 403;
+    }
+
+    const nowMs = mcpClock();
+    evictExpiredMcpSessions(nowMs);
+    const reqSidRaw = req.headers['mcp-session-id'];
+    const reqSid = typeof reqSidRaw === 'string' && reqSidRaw.trim() ? reqSidRaw.trim() : null;
+
+    if (req.method === 'DELETE') {
+      if (!reqSid) throw plainError('NOT_FOUND', 'mcp session not found');
+      const existing = mcpSessions.get(reqSid);
+      if (!existing || existing.principalId !== auth.principalId) throw plainError('NOT_FOUND', 'mcp session not found');
+      mcpSessions.delete(reqSid);
+      res.writeHead(204, { 'cache-control': 'no-store' });
+      res.end();
+      return 204;
+    }
+
+    if (req.method !== 'POST') {
+      const payload = { code: 'METHOD_NOT_ALLOWED', error: 'METHOD_NOT_ALLOWED', message: 'use POST or DELETE for MCP requests' };
+      const data = Buffer.from(JSON.stringify(payload));
+      res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'content-length': data.length, allow: 'POST, DELETE', 'cache-control': 'no-store' });
+      res.end(data);
+      return 405;
+    }
+
+    const raw = await readBody(req, limit, 0);
+    if (!raw.length) throw invalid('body must be JSON-RPC payload');
+    let payload;
+    try { payload = JSON.parse(raw.toString('utf8')); } catch { throw invalid('body must be JSON'); }
+    if (!payload || typeof payload !== 'object') throw invalid('body must be a JSON-RPC object or array');
+
+    const msgs = Array.isArray(payload) ? payload : [payload];
+    const hasInitialize = msgs.some((m) => m && typeof m === 'object' && m.method === 'initialize');
+
+    let activeSession = null;
+    if (reqSid) {
+      activeSession = mcpSessions.get(reqSid) || null;
+      if (!activeSession || activeSession.principalId !== auth.principalId) {
+        throw plainError('NOT_FOUND', 'unknown or expired mcp session');
+      }
+      activeSession.lastSeenAt = nowMs;
+    }
+
+    const mcpOut = await handleMcpPayload(engine, payload, {
+      principalId: auth.principalId,
+      session: auth.session,
+      deviceLocal: false,
+    });
+
+    let responseSid = reqSid;
+    let negotiatedVersion = activeSession?.protocolVersion || LATEST_MCP_PROTOCOL_VERSION;
+    const reqProto = req.headers['mcp-protocol-version'];
+    if (typeof reqProto === 'string' && reqProto.trim() && !activeSession) {
+      negotiatedVersion = negotiateProtocolVersion(reqProto);
+    }
+    if (hasInitialize && mcpOut) {
+      const replyArr = Array.isArray(mcpOut) ? mcpOut : [mcpOut];
+      const initReply = replyArr.find((r) => r && r.result && typeof r.result.protocolVersion === 'string');
+      if (initReply) {
+        negotiatedVersion = initReply.result.protocolVersion;
+        if (!responseSid) {
+          evictExpiredMcpSessions(nowMs);
+          enforceMcpSessionCapacity();
+          responseSid = randomBytes(16).toString('hex');
+        }
+        mcpSessions.set(responseSid, {
+          principalId: auth.principalId,
+          protocolVersion: negotiatedVersion,
+          createdAt: nowMs,
+          lastSeenAt: nowMs,
+        });
+      }
+    }
+
+    const extraHeaders = { 'mcp-protocol-version': negotiatedVersion, 'cache-control': 'no-store' };
+    if (responseSid) extraHeaders['mcp-session-id'] = responseSid;
+
+    if (mcpOut === null) {
+      res.writeHead(202, extraHeaders);
+      res.end();
+      return 202;
+    }
+
+    const accept = String(req.headers.accept || '').toLowerCase();
+    const wantsSse = accept.includes('text/event-stream') && !accept.includes('application/json');
+    if (wantsSse) {
+      const sseBody = Buffer.from(`event: message\ndata: ${JSON.stringify(mcpOut)}\n\n`);
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'content-length': sseBody.length, ...extraHeaders });
+      res.end(sseBody);
+      return 200;
+    }
+
+    send(res, 200, mcpOut, extraHeaders);
+    return 200;
+  }
+
   let mediaIngestBusy = false;
 
   return async function handler(req, res) {
@@ -424,6 +586,13 @@ export function createHttpHandler(engine, o = {}) {
       if (req.method === 'GET' && path === '/install-kit.zip') {
         status = 200;
         sendRaw(res, 200, 'application/zip', buildInstallKit(), { 'content-disposition': 'attachment; filename="deepsea-memory-kit.zip"', 'cache-control': 'no-store' });
+        return;
+      }
+
+      if (path === '/mcp') {
+        assertNotBusinessDomain(path);
+        const mcpLimit = PAYLOAD_LIMITS[auth.kind === 'internal' ? 'internal' : 'client'];
+        status = await handleStreamableMcp(req, res, auth, mcpLimit);
         return;
       }
 
