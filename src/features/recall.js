@@ -4,7 +4,8 @@
 import { inspectInjectionOnly } from '../purity_gate.js';
 import { codeOf, invalid, memoryError, MemoryError } from '../errors.js';
 import { blobToVec, cosineSim } from '../encoder.js';
-import { enStem, escapeXml, estimateTokens, fold, hasDiacritics, ngrams, tokenize } from '../text.js';
+import { enStem, escapeXml, estimateTokens, fold, formatEvidenceBlock, hasDiacritics, ngrams, tokenize } from '../text.js';
+import { compressRecallResult, normalizeHeadroomOptions } from './headroom.js';
 import { parseTimeWindow, ymd } from '../time_window.js';
 import { getBm25Params, normalizeBm25, entityCountWeight } from '../ports/entity_query_scoring.js';
 import { selectWithTemporalCoverage, TEMPORAL_COVERAGE_BUCKETS, TEMPORAL_ENTRY_POINTS, TEMPORAL_POOL_SIZE, TOKEN_BUDGETS } from '../ports/recall_time_buckets.js';
@@ -1352,11 +1353,7 @@ export function framingText(scopeId) {
 }
 
 function wrapEvidence(item, text, { datedLines = false, includeHandlesInContext = false } = {}) {
-  const body = datedLines && item.eventDate ? `[${item.eventDate}] ${text}` : text;
-  const scopeAttr = item.scopeId ? ` scope="${escapeXml(item.scopeId)}"` : '';
-  const handleAttr = includeHandlesInContext && item.evidenceHandle ? ` handle="${escapeXml(item.evidenceHandle)}"` : '';
-  return `<evidence${scopeAttr} source="${escapeXml(item.source.sourceId)}@${item.source.revision}" record="${escapeXml(item.recordId)}"`
-    + `${item.eventDate ? ` date="${item.eventDate}"` : ''}${handleAttr}>${escapeXml(body)}</evidence>\n`;
+  return formatEvidenceBlock(item, text, { datedLines, includeHandlesInContext });
 }
 
 function cut(text, maxChars) {
@@ -3164,7 +3161,7 @@ export const recallMethods = {
         vaultMatches: islandVault,
         maxChars,
       });
-      return attachTimings({
+      const islPayload = {
         items: [],
         verifiedFacts: trimmedIslands.verifiedFacts,
         activeLessons: trimmedIslands.activeLessons,
@@ -3180,7 +3177,12 @@ export const recallMethods = {
         rerank: rerankRes.telemetry,
         candidatesEvaluated: scored.length,
         window: win ? { start: ymd(win.start, this.tzHours), end: ymd(win.end - 1, this.tzHours) } : null,
-      }, { scopeId, ..._timings, totalMs: Date.now() - _tStart, islandsOnlyMode: true });
+      };
+      const islHr = normalizeHeadroomOptions(args.headroom);
+      const finalIsl = islHr
+        ? compressRecallResult(islPayload, { ...islHr, query: rawQuery, datedLines, includeHandlesInContext })
+        : islPayload;
+      return attachTimings(finalIsl, { scopeId, ..._timings, totalMs: Date.now() - _tStart, islandsOnlyMode: true });
     }
 
     const items = kept.map(({ r, arms, score }) => ({
@@ -3208,7 +3210,7 @@ export const recallMethods = {
       vaultMatches: islandVault,
       maxChars,
     });
-    return attachTimings({
+    const outPayload = {
       items: packed.items.map(({ originalText, ...rest }) => rest),
       verifiedFacts: trimmedIslands.verifiedFacts,
       activeLessons: trimmedIslands.activeLessons,
@@ -3224,7 +3226,12 @@ export const recallMethods = {
       rerank: rerankRes.telemetry,
       candidatesEvaluated: scored.length,
       window: win ? { start: ymd(win.start, this.tzHours), end: ymd(win.end - 1, this.tzHours) } : null,
-    }, { scopeId, ..._timings, totalMs: Date.now() - _tStart });
+    };
+    const headroomOpts = normalizeHeadroomOptions(args.headroom);
+    const finalPayload = headroomOpts
+      ? compressRecallResult(outPayload, { ...headroomOpts, query: rawQuery, datedLines, includeHandlesInContext })
+      : outPayload;
+    return attachTimings(finalPayload, { scopeId, ..._timings, totalMs: Date.now() - _tStart });
   },
 
   /**

@@ -780,3 +780,29 @@ test('a public or read-only caller sending slowly never takes the upload slot fr
   assert.equal(res.status, 200, 'slow public/read-only senders do not hold the slot');
   for (const r of slow) r.destroy();
 });
+
+test('HttpMediaClient omits reasoning_effort when unset, sends it when set, and clamps timeoutMs', async (t) => {
+  const bodies = [];
+  const server = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      bodies.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ description: 'img', visibleText: '' }) } }] }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => server.close(r)));
+  const endpoint = `http://127.0.0.1:${server.address().port}`;
+
+  const c1 = new HttpMediaClient({ endpoint, visionModel: 'v1', timeoutMs: 10 });
+  assert.equal(c1.timeoutMs, 50);
+  await c1.describeImage({ mime: 'image/png', bytes: makePng() });
+  assert.equal(Object.hasOwn(bodies[0], 'reasoning_effort'), false);
+
+  const c2 = new HttpMediaClient({ endpoint, visionModel: 'v1', reasoningEffort: 'medium', timeoutMs: 999_999 });
+  assert.equal(c2.timeoutMs, 300_000);
+  await c2.describeImage({ mime: 'image/png', bytes: makePng() });
+  assert.equal(bodies[1].reasoning_effort, 'medium');
+});

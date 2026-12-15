@@ -124,11 +124,13 @@ CREATE TABLE IF NOT EXISTS memory_queue (
   attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL, lease_owner TEXT, lease_expires_at INTEGER, last_error TEXT,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS memory_queue_due ON memory_queue (status, next_attempt_at);
+CREATE INDEX IF NOT EXISTS memory_queue_done_gc ON memory_queue (updated_at, id) WHERE status = 'done';
 CREATE TABLE IF NOT EXISTS embedding_retry_queue (
   id TEXT PRIMARY KEY, scope_id TEXT NOT NULL, kind TEXT NOT NULL, payload_cipher TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('pending','leased','done','dead')),
   attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL, lease_owner TEXT, lease_expires_at INTEGER, last_error TEXT,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS embedding_retry_queue_due ON embedding_retry_queue (status, next_attempt_at);
+CREATE INDEX IF NOT EXISTS embedding_retry_queue_done_gc ON embedding_retry_queue (updated_at, id) WHERE status = 'done';
 CREATE TABLE IF NOT EXISTS sync_receipts (
   id TEXT PRIMARY KEY, scope_id TEXT NOT NULL, job_id TEXT NOT NULL UNIQUE, target TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS encrypted_backups (
@@ -185,7 +187,7 @@ export function openDatabase(path = ':memory:') {
   const rawBusy = Number(process.env.DEEPSEA_SQLITE_BUSY_TIMEOUT_MS || 5000);
   const busyMs = Number.isFinite(rawBusy) && rawBusy >= 100 ? Math.trunc(rawBusy) : 5000;
   db.exec(`PRAGMA busy_timeout = ${busyMs};`);
-  db.exec(`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA cache_size = ${cacheKb}; PRAGMA temp_store = MEMORY;${mmapBytes > 0 ? ` PRAGMA mmap_size = ${mmapBytes};` : ''}`);
+  db.exec(`PRAGMA journal_mode = WAL; PRAGMA journal_size_limit = 67108864; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA cache_size = ${cacheKb}; PRAGMA temp_store = MEMORY;${mmapBytes > 0 ? ` PRAGMA mmap_size = ${mmapBytes};` : ''}`);
   try {
     migrate(db);
   } catch (err) {

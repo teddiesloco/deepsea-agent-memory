@@ -2,7 +2,9 @@
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { invalid, memoryError, plainError } from '../errors.js';
 import { TOKEN_BUDGETS } from '../ports/recall_time_buckets.js';
-import { escapeXml, estimateTokens, fold, splitSentences, tokenize } from '../text.js';
+import { escapeXml, estimateTokens, fold, formatEvidenceBlock, splitSentences, tokenize } from '../text.js';
+import { compressRecallResult, normalizeHeadroomOptions } from './headroom.js';
+import { evaluateCompressionProbes } from './compression_probes.js';
 import { MODE_RANK, checkId, clampLimit } from '../util.js';
 import {
   LIMITS,
@@ -170,15 +172,7 @@ export function buildSourceSummaryL0(sentences, query = '', maxChars = DEFAULT_L
 }
 
 function wrapLayeredEvidence(item, text, layer, { datedLines = false, includeHandlesInContext = false } = {}) {
-  const body = datedLines && item.eventDate ? `[${item.eventDate}] ${text}` : text;
-  const scopeAttr = item.scopeId ? ` scope="${escapeXml(item.scopeId)}"` : '';
-  const srcId = escapeXml(item.source?.sourceId ?? '');
-  const rev = escapeXml(String(item.source?.revision ?? ''));
-  const recId = escapeXml(item.recordId ?? '');
-  const levelAttr = ` level="${escapeXml(layer)}"`;
-  const dateAttr = item.eventDate ? ` date="${escapeXml(item.eventDate)}"` : '';
-  const handleAttr = includeHandlesInContext && item.evidenceHandle ? ` handle="${escapeXml(item.evidenceHandle)}"` : '';
-  return `<evidence${scopeAttr} source="${srcId}@${rev}" record="${recId}"${levelAttr}${dateAttr}${handleAttr}>${escapeXml(body)}</evidence>\n`;
+  return formatEvidenceBlock(item, text, { layer, datedLines, includeHandlesInContext });
 }
 
 function fitTruncatedEvidence(ctx, item, rawText, layer, wrapOpts, fits) {
@@ -462,12 +456,14 @@ export const hierarchyMethods = {
 
     const base = await this.recall({
       ...args,
+      headroom: false,
       budget: fetchMaxTokens,
       maxTokens: fetchMaxTokens,
       maxChars: fetchMaxChars,
       limit: candidateLimit,
     });
 
+    const withProbes = Boolean(args.withProbes);
     if (base.abstained) {
       return {
         ...base,
@@ -479,6 +475,7 @@ export const hierarchyMethods = {
         },
         depth,
         layerCounts: { L0: 0, L1: 0, L2: 0 },
+        ...(withProbes ? { compressionProbes: evaluateCompressionProbes('', '') } : {}),
       };
     }
 
@@ -519,7 +516,7 @@ export const hierarchyMethods = {
         vaultMatches: baseVaultMatches,
         maxChars,
       });
-      return {
+      const earlyPayload = {
         items: [],
         verifiedFacts: trimmedIslands.verifiedFacts,
         activeLessons: trimmedIslands.activeLessons,
@@ -542,6 +539,13 @@ export const hierarchyMethods = {
         depth,
         layerCounts: { L0: 0, L1: 0, L2: 0 },
       };
+      const earlyHr = normalizeHeadroomOptions(args.headroom);
+      const earlyOut = earlyHr
+        ? compressRecallResult(earlyPayload, { ...earlyHr, query: stripEnvelope ? stripQueryEnvelope(args.query, stripPatterns) : String(args.query ?? ''), datedLines, includeHandlesInContext })
+        : earlyPayload;
+      return withProbes
+        ? { ...earlyOut, compressionProbes: evaluateCompressionProbes(base.context, earlyOut.context) }
+        : earlyOut;
     }
 
     const effectiveQuery = stripEnvelope ? stripQueryEnvelope(args.query, stripPatterns) : String(args.query ?? '');
@@ -675,7 +679,7 @@ export const hierarchyMethods = {
       maxChars,
     });
 
-    return {
+    const layeredPayload = {
       items: packed.items,
       verifiedFacts: trimmedIslands.verifiedFacts,
       activeLessons: trimmedIslands.activeLessons,
@@ -698,6 +702,29 @@ export const hierarchyMethods = {
       depth,
       layerCounts: packed.layerCounts,
     };
+    const headroomOpts = normalizeHeadroomOptions(args.headroom);
+    const finalOut = headroomOpts
+      ? compressRecallResult(layeredPayload, { ...headroomOpts, query: effectiveQuery, datedLines, includeHandlesInContext })
+      : layeredPayload;
+    if (withProbes) {
+      const baselineParts = enriched
+        .map((e) => (depth === 'L2' ? (e.l2Text || e.l1Text || e.text || '') : (e.l1Text || e.text || '')))
+        .filter(Boolean);
+      if (hasIslandHits) {
+        const rawIsland = formatUnifiedContextBlocks({
+          verifiedFacts: baseVerifiedFacts,
+          activeLessons: baseActiveLessons,
+          vaultMatches: baseVaultMatches,
+          maxChars: 8000,
+        });
+        if (rawIsland.text) baselineParts.push(rawIsland.text);
+      }
+      return {
+        ...finalOut,
+        compressionProbes: evaluateCompressionProbes(baselineParts.join('\n'), finalOut.context),
+      };
+    }
+    return finalOut;
   },
 
   /**

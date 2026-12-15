@@ -310,3 +310,40 @@ All E2E QA runs use strictly separated cross-family judges (Reader model family 
 | **LongMemEval-S Stratified 60** (Offline + `openEvidence` top-5) | 60 / 60 | `deepseek-v4.1-flash` | `claude-haiku-5.5` | **89.1%** | **70.00%** | 62.50% | **100.00%** | `user 100.0%`, `abstention 100.0%`, `temporal 75.0%` |
 
 *On `LongMemEval-S` full 500, 3 ultra-long `temporal-reasoning` prompts returned empty completions from the reader API; both the scored denominator (`381/497 = 76.66%`) and conservative full-500 denominator (`381/500 = 76.20%`) are reported.
+
+## Post-Upgrade Verification (PR1–PR4 · git `9736d21`)
+
+Measured sequentially on ARM64 `Neoverse-N1` (`node v22.23.5`, zero external runtime dependencies) after merging:
+- PR1: 48-edge entity graph discovery cap + bounded `gcDoneJobs` queue maintenance.
+- PR2: Streamable HTTP MCP (`/api/deepsea/mcp`, protocol negotiation up to `2026-07-28`) + opt-in deterministic Headroom context compressor.
+- PR3: High-precision secret redactor (`redactSensitiveOutput`), versioned continuation handoffs (`kind = 'handoff'`), and opt-in agent hook kit (`--with-hooks`).
+- PR4: Deterministic 5-category Compression Fidelity Probes (`withProbes`) and lesson recurrence escalation telemetry (`sourceCount`, `outcomeCounts`, `recurrenceCount`, `needsEscalation`).
+
+### 1. Core Retrieval Benchmarks (`0-LLM`, git `9736d21`)
+
+| Suite & Mode | System | hit@1 | hit@5 | hit@10 | MRR@10 | abstain (ans.) | correct abstain (unans.) | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| `vi-sme-v1` Offline (`hashing`) | DeepSea | **81.6%** | 90.2% | 91.4% | **0.850** | 7.1% | **31.8%** | 17.0 | 64.5 |
+| `vi-sme-v1` Offline | BM25 | 76.1% | 93.7% | 96.9% | 0.843 | 0.0% | 0.0% | 0.1 | 0.5 |
+| `locomo10` (turn) Offline | DeepSea | **36.2%** | **56.7%** | **64.9%** | **0.453** | 7.5% | **11.0%** | 18.2 | 47.7 |
+| `locomo10` (turn) Offline | BM25 | 27.2% | 50.6% | 58.4% | 0.370 | 0.0% | 0.0% | 0.7 | 2.3 |
+| `vi-sme-v1` E5 (`rerank=off`) | DeepSea | **85.5%** | **94.5%** | **95.3%** | **0.899** | 3.9% | **24.2%** | 34.1 | 62.5 |
+| `locomo10` (turn) E5 (`rerank=off`) | DeepSea | **40.9%** | **64.5%** | **71.9%** | **0.509** | 3.2% | **4.7%** | 38.9 | 90.6 |
+| `vi-sme-v1` E5 + Rerank (`rerank=on`) | DeepSea | **89.8%** | **94.9%** | **94.9%** | **0.922** | 5.1% | **37.9%** | 430.7 | 598.0 |
+
+### 2. Multi-Axis Evaluation (`deepsea eval --full`) & Load Profile (`deepsea bench`)
+
+- `deepsea eval --full` (`hash-features-v1-256`, 110 answerable + 30/15 abstention + 10,000-chunk `scale_profile`):
+  - Overall: **Top-1 `90.0%` | Top-5 `100.0%` | MRR `0.950` | Hallucination `3.3%` | False Abstain `0.0%` | Abstain Recall `96.7%` | Scope leaks `0`**.
+  - Axes: `vi_diacritics 100.0%`, `temporal_reasoning 100.0%`, `knowledge_updates 100.0%`, `unified_islands 100.0% (leaks=0)`, `multi_hop 45.0% Top-1 / 100.0% Top-5`.
+  - `scale_profile` (10,000 chunks, `ivf-int8`): `668.72 chunks/s` ingest (`14,953.88 ms`), recall `p50 426.61 ms / p95 908.96 ms`, `792.71 MiB` RSS.
+- `deepsea bench --queries 200 --concurrency 8 --chunks 2000`: ingest `3,330.58 ms`, recall **`p50 254.62 ms` / `p95 421.78 ms`** (`max 568.10 ms`, `474.77 MiB` RSS).
+
+### 3. Headroom Context Compression & Compression Fidelity Probes
+
+| Dataset / Workload | Base Tokens | Headroom Tokens | Token Saved | Probe Retention | `ev1_` Handles Preserved | Avg Latency (Base -> Headroom) |
+|---|---:|---:|---:|---:|---:|---|
+| `vi-sme-v1` (60 answerable, short turns) | 70,347 | 70,347 | 0.00% | **1.0000** | **797/797 (100%)** | 27.52 -> 25.42 ms |
+| `locomo10` conv-0 (60 answerable, short turns) | 88,037 | 86,252 | 2.03% | **0.9971** | **919/919 (100%)** | 34.02 -> 32.70 ms |
+| Multi-paragraph Vietnamese policy (`targetRatio=0.55`) | 367 | 291 | **20.71%** | **1.0000 (15/15)** | **1/1 (100%)** | 80.32 -> 69.42 ms |
+| Multi-paragraph English runbook (`targetRatio=0.55`) | 648 | 379 | **41.51%** | **0.9583 (23/24)** | **2/2 (100%)** | 35.79 -> 25.39 ms |

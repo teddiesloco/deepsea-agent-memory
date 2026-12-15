@@ -5,6 +5,23 @@ import { clampLimit } from './util.js';
 import { DEFAULT_BRIDGE_URL } from './legacy_compat.js';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+export const MCP_PROTOCOL_VERSIONS = Object.freeze(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']);
+export const LATEST_MCP_PROTOCOL_VERSION = '2026-07-28';
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Negotiates MCP protocol version; omitted or unknown non-date requests fall back to legacy '2024-11-05'. */
+export function negotiateProtocolVersion(requested) {
+  if (typeof requested !== 'string') return MCP_PROTOCOL_VERSIONS[0];
+  const clean = requested.trim();
+  if (!clean) return MCP_PROTOCOL_VERSIONS[0];
+  if (MCP_PROTOCOL_VERSIONS.includes(clean)) return clean;
+  if (!ISO_DATE_RE.test(clean)) return MCP_PROTOCOL_VERSIONS[0];
+  let chosen = MCP_PROTOCOL_VERSIONS[0];
+  for (const v of MCP_PROTOCOL_VERSIONS) {
+    if (v <= clean) chosen = v;
+  }
+  return chosen;
+}
 
 /** Base URL of the live `deepsea serve` that bin/deepsea-http-mcp.mjs forwards to. Loopback only. */
 export function resolveBridgeBaseUrl(env = process.env) {
@@ -26,7 +43,7 @@ export const MCP_TOOLS = Object.freeze([
   {
     name: 'memory_recall',
     description: 'Recall memories in a scope, with a trusted frame and budget.',
-    inputSchema: { type: 'object', required: ['scopeId', 'query'], properties: { scopeId: { type: 'string' }, query: { type: 'string' }, budget: { type: 'string', enum: ['low', 'mid', 'high'] }, limit: { type: 'integer' }, personKey: { type: 'string' } } },
+    inputSchema: { type: 'object', required: ['scopeId', 'query'], properties: { scopeId: { type: 'string' }, query: { type: 'string' }, budget: { type: 'string', enum: ['low', 'mid', 'high'] }, limit: { type: 'integer' }, personKey: { type: 'string' }, headroom: { description: 'Optional deterministic context compression (boolean or options object).' } } },
     call: (e, a, ctx) => e.recall({ ...a, ...ctx }),
   },
   {
@@ -70,9 +87,24 @@ export const MCP_TOOLS = Object.freeze([
         limit: { type: 'integer' },
         cursor: { type: 'string' },
         includeSuperseded: { type: 'boolean' },
+        sortBy: { type: 'string', enum: ['recent', 'recurrence'] },
+        needsEscalationOnly: { type: 'boolean' },
+        minRecurrence: { type: 'integer', minimum: 0 },
+        escalationThreshold: { type: 'integer', minimum: 1 },
       },
     },
-    call: (e, a, ctx) => e.listLessons({ ...a, ...ctx }),
+    call: (e, a, ctx) => e.listLessons({
+      scopeId: a.scopeId,
+      branch: a.branch,
+      limit: a.limit,
+      cursor: a.cursor,
+      includeSuperseded: a.includeSuperseded,
+      sortBy: a.sortBy,
+      needsEscalationOnly: a.needsEscalationOnly,
+      minRecurrence: a.minRecurrence,
+      escalationThreshold: a.escalationThreshold,
+      ...ctx,
+    }),
   },
   {
     name: 'memory_lesson_outcome',
@@ -185,6 +217,8 @@ export const MCP_TOOLS = Object.freeze([
         limit: { type: 'integer' },
         maxTokens: { type: 'integer' },
         maxChars: { type: 'integer' },
+        headroom: { description: 'Optional deterministic context compression (boolean or options object).' },
+        withProbes: { type: 'boolean', description: 'When true, evaluates compression fidelity probes across dates, numbers, identifiers, decisions, and entities.' },
       },
     },
     call: (e, a, ctx) => e.recallLayered({ ...a, ...ctx }),
@@ -357,6 +391,52 @@ export const MCP_TOOLS = Object.freeze([
     inputSchema: { type: 'object', required: ['scopeId'], properties: { scopeId: { type: 'string' }, patch: { type: 'object' } } },
     call: (e, a, ctx) => (a.patch === undefined ? e.getScopeSettings({ ...a, ...ctx }) : e.setScopeSettings({ ...a, ...ctx })),
   },
+  {
+    name: 'memory_handoff_save',
+    description: 'Save or revise a structured continuation handoff for seamless multi-session resume (encrypted CAS source, kind=handoff).',
+    inputSchema: {
+      type: 'object',
+      required: ['scopeId', 'taskId', 'summary'],
+      properties: {
+        scopeId: { type: 'string' },
+        taskId: { type: 'string' },
+        project: { type: 'string' },
+        summary: { type: 'string' },
+        completed: { type: 'array', items: { type: 'string' } },
+        nextSteps: { type: 'array', items: { type: 'string' } },
+        blockers: { type: 'array', items: { type: 'string' } },
+        evidence: { type: 'array', items: { type: 'string' } },
+        branch: { type: 'string' },
+        commitSha: { type: 'string' },
+      },
+    },
+    call: (e, a, ctx) => e.saveContinuationHandoff({
+      scopeId: a.scopeId,
+      taskId: a.taskId,
+      project: a.project,
+      summary: a.summary,
+      completed: a.completed,
+      nextSteps: a.nextSteps,
+      blockers: a.blockers,
+      evidence: a.evidence,
+      branch: a.branch,
+      commitSha: a.commitSha,
+      ...ctx,
+    }),
+  },
+  {
+    name: 'memory_handoff_latest',
+    description: 'Fetch the latest continuation handoff for a scope or a specific taskId.',
+    inputSchema: {
+      type: 'object',
+      required: ['scopeId'],
+      properties: {
+        scopeId: { type: 'string' },
+        taskId: { type: 'string' },
+      },
+    },
+    call: (e, a, ctx) => e.latestContinuationHandoff({ scopeId: a.scopeId, taskId: a.taskId, ...ctx }),
+  },
 ]);
 
 /** Handles one JSON-RPC message; returns the response, or null for a notification. */
@@ -369,7 +449,11 @@ export async function handleMcpMessage(engine, msg, { principalId, session, devi
   if (msg.id === undefined) return null;
   switch (msg.method) {
     case 'initialize':
-      return reply({ protocolVersion: '2024-11-05', serverInfo: { name: 'deepsea-memory', version: '1.1.0-dev' }, capabilities: { tools: {} } });
+      return reply({
+        protocolVersion: negotiateProtocolVersion(msg.params?.protocolVersion),
+        serverInfo: { name: 'deepsea-memory', version: '1.1.0-dev' },
+        capabilities: { tools: { listChanged: false } },
+      });
     case 'ping':
       return reply({});
     case 'tools/list':
@@ -396,6 +480,23 @@ export async function handleMcpMessage(engine, msg, { principalId, session, devi
     default:
       return fail(-32601, 'method not found');
   }
+}
+
+/** Handles either one JSON-RPC message or a JSON-RPC batch array. Returns null if only notifications were sent. */
+export const MAX_MCP_BATCH_ITEMS = 32;
+
+export async function handleMcpPayload(engine, payload, ctx = {}) {
+  if (Array.isArray(payload)) {
+    if (payload.length === 0) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'invalid request' } };
+    if (payload.length > MAX_MCP_BATCH_ITEMS) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'batch size exceeds limit' } };
+    const replies = [];
+    for (const item of payload) {
+      const res = await handleMcpMessage(engine, item, ctx);
+      if (res !== null) replies.push(res);
+    }
+    return replies.length ? replies : null;
+  }
+  return handleMcpMessage(engine, payload, ctx);
 }
 
 export function runMcpServer(engine, { input = process.stdin, output = process.stdout, principalId, session } = {}) {

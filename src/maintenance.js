@@ -26,6 +26,18 @@ export function featureConfigFromEnv(env = process.env) {
   return out;
 }
 
+/** 0 = queue done-row GC disabled; default 7 days. */
+export function gcDoneTtlDaysFromEnv(env = process.env) {
+  const raw = env.DEEPSEA_GC_DONE_TTL_DAYS;
+  if (raw === undefined || String(raw).trim() === '') return 7;
+  const text = String(raw).trim();
+  const n = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(n) || n < 0 || n > 3650) {
+    throw new Error(`DEEPSEA_GC_DONE_TTL_DAYS must be an integer in 0..3650 (got '${raw}')`);
+  }
+  return n;
+}
+
 /** 0 = scheduled maintenance disabled. */
 export function maintenanceIntervalFromEnv(env = process.env) {
   const raw = env.DEEPSEA_MAINTENANCE_INTERVAL_MS;
@@ -58,7 +70,7 @@ function shouldWarmVectorScope(engine, scopeId, prewarmSet, model) {
   }
 }
 
-export function startMaintenance(engine, { scopes, principalId, intervalMs, log, prewarmScopes = [] }) {
+export function startMaintenance(engine, { scopes, principalId, intervalMs, log, prewarmScopes = [], gcDoneTtlDays = 0 }) {
   const emit = typeof log === 'function' ? log : null;
   const prewarmSet = new Set(
     Array.isArray(prewarmScopes)
@@ -105,6 +117,18 @@ export function startMaintenance(engine, { scopes, principalId, intervalMs, log,
         } catch (err) {
           emit?.({ event: 'maintenance_warm', scopeId, step: 'vectors', ok: false, error: err?.message ?? String(err), ms: Date.now() - t0 });
         }
+      }
+    }
+    if (!stopped && gcDoneTtlDays > 0 && typeof engine.gcDoneJobs === 'function') {
+      const t0 = Date.now();
+      try {
+        const gcRes = await engine.gcDoneJobs({ ttlDays: gcDoneTtlDays, batchSize: 1000, maxBatches: 20, pauseMs: 25 });
+        const totalDeleted = (gcRes.deleted?.embedding_retry_queue || 0) + (gcRes.deleted?.memory_queue || 0);
+        if (totalDeleted > 0 || gcRes.busy) {
+          emit?.({ event: 'maintenance_gc', ok: true, deleted: gcRes.deleted, batches: gcRes.batches, busy: gcRes.busy, ms: Date.now() - t0 });
+        }
+      } catch (err) {
+        emit?.({ event: 'maintenance_gc', ok: false, error: err?.message ?? String(err), ms: Date.now() - t0 });
       }
     }
   };

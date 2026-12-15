@@ -97,5 +97,8 @@ export function createHttpEngineAdapter({ baseUrl, getToken, defaultScope = '', 
     listPersons: (a) => httpCall('GET', '/persons/list', a),
     getScopeSettings: (a) => httpCall('GET', '/settings/scope', a),
     setScopeSettings: (a) => httpCall('POST', '/settings/scope', a),
+    saveContinuationHandoff: (a) => httpCall('POST', '/handoff/save', a),
+    latestContinuationHandoff: (a) => httpCall('GET', '/handoff/latest', a),
+    listContinuationHandoffs: (a) => httpCall('GET', '/handoff/list', a),
   };
 }

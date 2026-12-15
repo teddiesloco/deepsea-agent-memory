@@ -96,7 +96,7 @@ All paths are relative to `/api/deepsea`. The engine method each route calls is 
 |---|---|
 | `POST /recall` | Hybrid recall: `scopeId`, `query`, optional `budget`, `limit`, `window`, `maxTokens`, `maxChars`, `allowAbstain`. Returns `items`, `context`, `usage`, `abstained`, `citations` and more. |
 | `POST /recall/multi` | Recall across `scopeIds` with a shared budget. |
-| `POST /recall/layered` | L0/L1/L2 layered recall (`depth`: `auto`, `L0`, `L1`, `L2`). |
+| `POST /recall/layered` | L0/L1/L2 layered recall (`depth`: `auto`, `L0`, `L1`, `L2`) with optional `headroom` compression and `withProbes` fidelity evaluation. |
 | `POST /ask` | Extractive answer with citations. |
 | `GET /evidence/open` | Open an `ev1_` evidence handle (`handle`, optional `context`); re-checks ACL, retraction and revision. |
 | `GET /hierarchy/browse` | Browse the knowledge tree (cursor-paginated). |
@@ -133,7 +133,8 @@ All paths are relative to `/api/deepsea`. The engine method each route calls is 
 
 | Method & path | Purpose |
 |---|---|
-| `POST /lessons/record` · `GET /lessons/list` | Lessons in four branches. |
+| `POST /lessons/record` · `GET /lessons/list` · `POST /lessons/outcome` | Lessons in four branches with recurrence/escalation telemetry (`sortBy`, `needsEscalationOnly`, `minRecurrence`, `escalationThreshold`). |
+| `POST /handoff/save` · `GET /handoff/latest` · `GET /handoff/list` | Encrypted versioned continuation handoffs for multi-session resume (`deviceLocal: false` enforced over HTTP). |
 | `POST /vault/node` · `GET /vault/tree` · `PUT /vault/acl` | Vault branches and per-branch ACL. |
 | `POST /vault/record` · `GET /vault/records` | Records in leaf branches. |
 | `POST /vault/snapshot` · `GET /vault/snapshots` · `GET /vault/diff` · `POST /vault/restore` | Snapshots, diff and restore. |
@@ -176,9 +177,10 @@ All paths are relative to `/api/deepsea`. The engine method each route calls is 
 | `POST /capture/hook` · `POST /capture/ingest` | Session capture from agent hooks. |
 | `GET /audit/list` | Audit log. |
 | `GET /studio/overview` · `GET /studio/graph` · `GET /studio/timeline` | Read models used by the Inspector. |
-| `POST /stateless-compute` | Utility ops on text (`op`: `inspect`, `tokens`, `chunks`, `timeWindow`), nothing stored. |
+| `POST /stateless-compute` | Utility ops on text (`op`: `inspect`, `tokens`, `chunks`, `timeWindow`, `headroom`, `redact`, `compressionProbes`), nothing stored. |
 | `GET /health` | Status, encoder, counts, vector backend and capabilities. |
-| `POST /mcp-rpc` | One MCP JSON-RPC 2.0 message over HTTP (see [mcp.md](mcp.md)). |
+| `POST /mcp` · `DELETE /mcp` | Streamable HTTP MCP transport with session management, SSE/JSON negotiation, protocol versions `2024-11-05`..`2026-07-28`, and `Origin` guard (see [mcp.md](mcp.md)). |
+| `POST /mcp-rpc` | Legacy single-message MCP JSON-RPC 2.0 over HTTP (see [mcp.md](mcp.md)). |
 | `GET /cli.mjs` · `GET /install-kit.zip` | Download the CLI or a runnable install bundle (authenticated). |
 
 ### REST-style aliases

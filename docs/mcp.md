@@ -16,7 +16,8 @@ DeepSea Memory is a Model Context Protocol (MCP) memory server. It gives any MCP
 |---|---|---|---|
 | stdio | `deepsea mcp --db <file>` | yes, in the agent's process | One agent on one machine. Simplest setup. The process also runs the background workers (embedding queue, media jobs) and drains the queue on exit. |
 | stdio → HTTP | `node bin/deepsea-http-mcp.mjs` | no, forwards to `deepsea serve` | Several agents share one server and one database. |
-| HTTP (JSON-RPC) | `POST /api/deepsea/mcp-rpc` | no, served by `deepsea serve` | Your own integration wants MCP messages over HTTP with bearer auth. |
+| Streamable HTTP (MCP) | `POST|DELETE /api/deepsea/mcp` | no, served by `deepsea serve` | Standard Streamable HTTP MCP transport (protocol negotiation `2024-11-05` .. `2026-07-28`, `Mcp-Session-Id`, SSE/JSON, bearer auth, loopback/allowlisted `Origin` guard). |
+| HTTP (JSON-RPC legacy) | `POST /api/deepsea/mcp-rpc` | no, served by `deepsea serve` | Single-message MCP JSON-RPC 2.0 over HTTP with bearer auth. |
 
 The stdio server runs as the principal in `DEEPSEA_PRINCIPAL_ID` (default `owner`) with the scopes in `DEEPSEA_SCOPES`. Over HTTP the principal comes from the bearer token.
 
@@ -47,6 +48,7 @@ Options:
 - `--url` (default `http://127.0.0.1:8788`): server URL written for `http-json`.
 - `--dir`: target directory.
 - `--launcher npx|bin`: how the generated entry starts the server. Default: `npx` when `init` itself runs through `npx` or `npm exec` (detected from npm's exec environment or an `_npx` cache path), because there is then no `deepsea` on `PATH`; otherwise `bin` (the `deepsea` command, for global installs, `npm link` and clones).
+- `--with-hooks`: opt-in installation of zero-dependency ESM hooks under `.deepsea/hooks/` (`secret-output-guardrail.mjs` and `session-handoff-hook.mjs`, reading tokens only from environment variables, fail-open). Off by default.
 - `--dry-run`: print the merged result without writing.
 
 ### Encryption key
@@ -132,6 +134,10 @@ All tools take a `scopeId` (except `memory_open_evidence`, whose handle already 
 | `memory_retract` | Retract a source; its memories leave results immediately. | `scopeId`, `sourceId` |
 | `memory_trace` | Show the source → revision → chunk provenance chain. | `scopeId`, `sourceId` |
 | `memory_lesson_record` | Record a lesson (`directive`, `preference`, `correction`, `context`) linked to its sources. | `scopeId`, `branch`, `text`, `sourceIds` |
+| `memory_lesson_list` | List active lessons with recurrence & escalation telemetry (`sortBy`, `needsEscalationOnly`, `minRecurrence`, `escalationThreshold`). | `scopeId` |
+| `memory_lesson_outcome` | Record lesson application outcome (`applied`, `improved`, `still_failing`) with optional `supersededBy`. | `scopeId`, `lessonId`, `outcome` |
+| `memory_handoff_save` | Save or revise a structured continuation handoff (`kind = 'handoff'`) in encrypted versioned CAS storage. | `scopeId`, `taskId`, `summary` |
+| `memory_handoff_latest` | Retrieve the latest continuation handoff for a scope or a specific `taskId`. | `scopeId` |
 | `memory_fact_record` | Record a fact with authority rank and validity window (`validFrom`, `validUntil`). | `scopeId`, `subject`, `predicate`, `value` |
 | `memory_vault_write` | Write an encrypted record to a Vault leaf branch, under branch ACL. | `scopeId`, `branchId`, `text` |
 | `memory_distill_batch` | Distill a chat thread in batch into a Vault branch and refresh its live SNAP summary. | `scopeId`, `threadId` |
@@ -141,10 +147,10 @@ All tools take a `scopeId` (except `memory_open_evidence`, whose handle already 
 
 | Tool | Purpose | Required arguments |
 |---|---|---|
-| `memory_recall` | Hybrid recall with trust frame, token budget (`low`, `mid`, `high`) and abstention. Optional `personKey` adds that person's profile card. | `scopeId`, `query` |
+| `memory_recall` | Hybrid recall with trust frame, token budget (`low`, `mid`, `high`), optional `headroom` compression and abstention. Optional `personKey` adds that person's profile card. | `scopeId`, `query` |
 | `memory_ask` | Single-turn question answering: extractive answer plus citations. | `scopeId`, `question` |
 | `memory_recall_multi` | Recall across several scopes, budget split evenly, ACL checked per scope. | `scopeIds`, `query` |
-| `memory_recall_layered` | Layered recall at depth `auto`, `L0`, `L1` or `L2` within a token budget. | `scopeId`, `query` |
+| `memory_recall_layered` | Layered recall at depth `auto`, `L0`, `L1` or `L2` within a token budget; supports opt-in `headroom` compression and `withProbes` fidelity scoring. | `scopeId`, `query` |
 | `memory_browse` | Browse the knowledge tree: sources, lessons, facts, Vault branches (cursor-paginated). | `scopeId` |
 | `memory_drill_down` | Read the L0/L1/L2 chunks of one source, optionally by ordinal. | `scopeId`, `sourceId` |
 | `memory_open_evidence` | Open an `ev1_` citation handle; re-checks ACL, retraction and revision, and returns neighbouring passages. | `handle` |
