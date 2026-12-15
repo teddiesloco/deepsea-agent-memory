@@ -263,6 +263,120 @@ function atomicWriteFile(targetFile, content) {
 /**
  * Generate a safe, secret-free DeepSea Memory configuration for one of the 6 supported coding agents.
  */
+
+const HOOK_SCRIPT_GUARDRAIL = `#!/usr/bin/env node
+// Opt-in UserPromptSubmit secret-output guardrail (zero dependencies, exits 0 cleanly).
+import { readFileSync } from 'node:fs';
+
+const KEYWORDS = [
+  /\\.env(?:\\b|$)/i,
+  /(?:^|[^A-Za-z0-9])credentials?(?:$|[^A-Za-z0-9])/i,
+  /(?:^|[^A-Za-z0-9])secrets?(?:$|[^A-Za-z0-9])/i,
+  /(?:^|[^A-Za-z0-9])api[\\s_-]*keys?(?:$|[^A-Za-z0-9])/i,
+  /(?:^|[^A-Za-z0-9])access[\\s_-]*keys?(?:$|[^A-Za-z0-9])/i,
+  /(?:^|[^A-Za-z0-9])tokens?(?:$|[^A-Za-z0-9])/i,
+  /(?:^|[^A-Za-z0-9])bearer(?:$|[^A-Za-z0-9])/i,
+  /(?:^|[^A-Za-z0-9])jwts?(?:$|[^A-Za-z0-9])/i,
+  /(?:^|[^A-Za-z0-9])private[\\s_-]*keys?(?:$|[^A-Za-z0-9])/i,
+];
+
+let raw = '';
+try { raw = readFileSync(0, 'utf8').trim(); } catch {}
+if (raw) {
+  try {
+    const payload = JSON.parse(raw);
+    const prompt = String(payload?.prompt || payload?.user_prompt || '');
+    if (KEYWORDS.some((re) => re.test(prompt))) {
+      process.stdout.write(JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'UserPromptSubmit',
+          additionalContext: 'Security guardrail: do not print raw credentials, tokens, API keys, JWTs, or private keys. Use [REDACTED:<category>] markers or environment variable names.',
+        },
+      }));
+    }
+  } catch {}
+}
+`;
+
+function buildSessionHandoffHookScript({ serverUrl, scopeId }) {
+  const safeUrlLiteral = JSON.stringify(String(serverUrl).replace(/\/+$/, ''));
+  const safeScopeLiteral = JSON.stringify(scopeId);
+  return `#!/usr/bin/env node
+// Opt-in session-end continuation handoff hook (zero dependencies, fails open).
+import { readFileSync } from 'node:fs';
+
+const SERVER_URL = ${safeUrlLiteral};
+const DEFAULT_SCOPE = ${safeScopeLiteral};
+const token = (process.env.DEEPSEA_BEARER_TOKEN || '').trim();
+
+let raw = '';
+try { raw = readFileSync(0, 'utf8').trim(); } catch {}
+if (token && raw) {
+  try {
+    const payload = JSON.parse(raw);
+    const summary = typeof payload?.summary === 'string' ? payload.summary.trim() : '';
+    const taskId = typeof payload?.taskId === 'string' && payload.taskId.trim() ? payload.taskId.trim() : 'session-latest';
+    if (summary) {
+      await fetch(\`\${SERVER_URL}/api/deepsea/handoff/save\`, {
+        method: 'POST',
+        headers: {
+          authorization: \`Bearer \${token}\`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          scopeId: payload.scopeId || DEFAULT_SCOPE,
+          taskId,
+          summary,
+          completed: Array.isArray(payload.completed) ? payload.completed.slice(0, 50) : [],
+          nextSteps: Array.isArray(payload.nextSteps) ? payload.nextSteps.slice(0, 50) : [],
+        }),
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => undefined);
+    }
+  } catch {}
+}
+`;
+}
+
+/** Generate opt-in multi-runtime hook scripts (never touches frozen SUPPORTED_AGENTS). */
+export function generateHookKit({
+  agent: requestedAgent = 'claude-code',
+  scopeId = 'default',
+  serverUrl = 'http://127.0.0.1:8788',
+} = {}) {
+  const agent = normalizeAgentName(requestedAgent);
+  if (typeof agent !== 'string' || !SUPPORTED_AGENTS.includes(agent)) {
+    throw invalid(`unsupported agent '${String(agent)}'; expected one of: ${SUPPORTED_AGENTS.join(', ')}`, {
+      field: 'agent',
+      supported: SUPPORTED_AGENTS,
+    });
+  }
+  const safeScope = checkSafeParam(scopeId, 'scopeId');
+  const safeUrl = checkServerUrl(serverUrl);
+  const files = Object.freeze([
+    {
+      relPath: '.deepsea/hooks/secret-output-guardrail.mjs',
+      content: HOOK_SCRIPT_GUARDRAIL,
+    },
+    {
+      relPath: '.deepsea/hooks/session-handoff-hook.mjs',
+      content: buildSessionHandoffHookScript({ serverUrl: safeUrl, scopeId: safeScope }),
+    },
+  ]);
+  return {
+    agent,
+    scopeId: safeScope,
+    serverUrl: safeUrl,
+    files,
+    settingsSnippet: {
+      hooks: {
+        UserPromptSubmit: [{ command: 'node .deepsea/hooks/secret-output-guardrail.mjs' }],
+        SessionEnd: [{ command: 'node .deepsea/hooks/session-handoff-hook.mjs' }],
+      },
+    },
+  };
+}
+
 export function generateAgentConfig({
   agent: requestedAgent,
   scopeId = 'default',
@@ -271,6 +385,7 @@ export function generateAgentConfig({
   deepseaBin = 'deepsea',
   launcher = 'bin',
   principalId = 'owner',
+  withHooks = false,
 } = {}) {
   const agent = normalizeAgentName(requestedAgent);
   if (!LAUNCHERS.includes(launcher)) {
@@ -298,6 +413,7 @@ export function generateAgentConfig({
       scopeId: safeScope,
       principalId: safePrincipal,
     });
+    const hooks = withHooks ? generateHookKit({ agent, scopeId: safeScope, serverUrl: safeUrl }) : undefined;
     return {
       agent,
       configRelPath: spec.configRelPath,
@@ -305,6 +421,7 @@ export function generateAgentConfig({
       content: `${JSON.stringify(httpJsonObj, null, 2)}\n`,
       mcpServerEntry: null,
       hookSnippet,
+      ...(hooks ? { hooks } : {}),
     };
   }
 
@@ -317,6 +434,7 @@ export function generateAgentConfig({
     principalId: safePrincipal,
   });
 
+  const hooks = withHooks ? generateHookKit({ agent, scopeId: safeScope, serverUrl: safeUrl }) : undefined;
   if (spec.mode === 'mcp-toml') {
     return {
       agent,
@@ -325,6 +443,7 @@ export function generateAgentConfig({
       content: `${buildCodexTomlBlock(mcpServerEntry)}\n`,
       mcpServerEntry,
       hookSnippet,
+      ...(hooks ? { hooks } : {}),
     };
   }
 
@@ -340,6 +459,7 @@ export function generateAgentConfig({
     content: `${JSON.stringify(doc, null, 2)}\n`,
     mcpServerEntry,
     hookSnippet,
+    ...(hooks ? { hooks } : {}),
   };
 }
 
@@ -356,6 +476,7 @@ export function installAgentIntegration({
   launcher = 'bin',
   principalId = 'owner',
   dryRun = false,
+  withHooks = false,
 } = {}) {
   const agent = normalizeAgentName(requestedAgent);
   const resolvedDir = resolveTargetDir(targetDir);
@@ -367,6 +488,7 @@ export function installAgentIntegration({
     deepseaBin,
     launcher,
     principalId,
+    withHooks,
   });
   const targetFile = resolveSafeTargetFile(resolvedDir, cfg.configRelPath);
   const spec = AGENT_SPECS[agent];
@@ -402,6 +524,13 @@ export function installAgentIntegration({
     }
   }
 
+  const hookTargets = cfg.hooks
+    ? cfg.hooks.files.map((f) => ({
+        targetFile: resolveSafeTargetFile(resolvedDir, f.relPath),
+        content: f.content,
+      }))
+    : [];
+
   if (dryRun) {
     return {
       action: 'dry_run',
@@ -409,15 +538,18 @@ export function installAgentIntegration({
       targetFile,
       merged,
       preview: finalContent,
+      ...(hookTargets.length ? { hookFiles: hookTargets.map((h) => h.targetFile) } : {}),
     };
   }
 
   atomicWriteFile(targetFile, finalContent);
+  for (const h of hookTargets) atomicWriteFile(h.targetFile, h.content);
   return {
     action: 'installed',
     agent,
     targetFile,
     merged,
+    ...(hookTargets.length ? { hookFiles: hookTargets.map((h) => h.targetFile) } : {}),
   };
 }
 

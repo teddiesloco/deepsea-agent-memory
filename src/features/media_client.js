@@ -57,7 +57,7 @@ async function readBounded(res) {
 }
 
 export class HttpMediaClient {
-  constructor({ endpoint, apiKey = '', visionModel = '', transcribeModel = '', timeoutMs = 60_000, allowRemote = false } = {}) {
+  constructor({ endpoint, apiKey = '', visionModel = '', transcribeModel = '', reasoningEffort = '', timeoutMs = 60_000, allowRemote = false } = {}) {
     if (!endpoint || (typeof endpoint !== 'string' && !(endpoint instanceof URL))) {
       throw new TypeError('media endpoint URL is required');
     }
@@ -71,6 +71,7 @@ export class HttpMediaClient {
     this.apiKey = String(apiKey || '');
     this.visionModel = String(visionModel || '');
     this.transcribeModel = String(transcribeModel || '');
+    this.reasoningEffort = String(reasoningEffort || '');
     const t = Number(timeoutMs);
     this.timeoutMs = Number.isFinite(t) ? Math.max(50, Math.min(300_000, Math.floor(t))) : 60_000;
     this.allowRemote = Boolean(allowRemote);
@@ -123,6 +124,7 @@ export class HttpMediaClient {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: this.visionModel,
+        ...(this.reasoningEffort ? { reasoning_effort: this.reasoningEffort } : {}),
         temperature: 0.1,
         messages: [
           { role: 'system', content: VISION_PROMPT },

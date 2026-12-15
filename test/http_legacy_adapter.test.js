@@ -211,7 +211,7 @@ test('Legacy HTTP /mcp-rpc enforces deviceLocal=false, strips system/principalId
 
   const list = await call('POST', '/mcp-rpc', { body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
   assert.equal(list.status, 200);
-  assert.equal(list.body.result.tools.length, 27);
+  assert.equal(list.body.result.tools.length, 29);
 
   // Call memory_recall over HTTP /mcp-rpc and try to inject deviceLocal:true + principalId:'owner'
   const rec = await call('POST', '/mcp-rpc', {

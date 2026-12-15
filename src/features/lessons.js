@@ -7,6 +7,7 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 
 export const LESSON_BRANCHES = Object.freeze(['directive', 'preference', 'correction', 'context']);
 export const LESSON_OUTCOMES = Object.freeze(['applied', 'improved', 'still_failing']);
+export const LESSON_SORT_MODES = Object.freeze(['recent', 'recurrence']);
 
 const DETAIL_FIELDS = Object.freeze(['context', 'mistake', 'fix', 'reason']);
 const DETAIL_MAX_CHARS = 4000;
@@ -471,10 +472,39 @@ export const lessonMethods = {
     });
   },
 
-  /** Current lessons (keyset pagination); hides lessons whose source was revoked or comes from a private channel when not deviceLocal. */
-  listLessons({ scopeId, principalId, branch, limit, cursor, deviceLocal = false, includeSuperseded = false } = {}) {
+  /** Current lessons (keyset pagination + recurrence telemetry); hides lessons whose source was revoked or comes from a private channel when not deviceLocal. */
+  listLessons({
+    scopeId,
+    principalId,
+    branch,
+    limit,
+    cursor,
+    deviceLocal = false,
+    includeSuperseded = false,
+    sortBy = 'recent',
+    needsEscalationOnly = false,
+    minRecurrence = 0,
+    escalationThreshold = 3,
+  } = {}) {
     this.acl(principalId, scopeId, 'r');
     if (branch !== undefined && !LESSON_BRANCHES.includes(branch)) throw invalid('unknown branch');
+    if (!LESSON_SORT_MODES.includes(sortBy)) {
+      throw invalid("sortBy must be 'recent' | 'recurrence'", { field: 'sortBy' });
+    }
+    const minRec = Number(minRecurrence ?? 0);
+    if (!Number.isInteger(minRec) || minRec < 0) {
+      throw invalid('minRecurrence must be a non-negative integer', { field: 'minRecurrence' });
+    }
+    const escThreshold = Number(escalationThreshold ?? 3);
+    if (!Number.isInteger(escThreshold) || escThreshold < 1) {
+      throw invalid('escalationThreshold must be a positive integer', { field: 'escalationThreshold' });
+    }
+    const escOnly = Boolean(needsEscalationOnly);
+    const useRecurrenceMode = sortBy === 'recurrence' || escOnly || minRec > 0;
+    if (useRecurrenceMode && cursor) {
+      throw invalid('cursor pagination is only supported for recent sort without recurrence filters', { field: 'cursor' });
+    }
+
     const pageLimit = clampLimit(limit);
     const params = [scopeId];
     const conds = includeSuperseded
@@ -484,7 +514,7 @@ export const lessonMethods = {
       conds.push('l.branch = ?');
       params.push(branch);
     }
-    if (cursor) {
+    if (!useRecurrenceMode && cursor) {
       const c = decodeCursor(this.indexSecret, cursor, 'lessons', scopeId);
       conds.push('(l.created_at < ? OR (l.created_at = ? AND l.id < ?))');
       params.push(Number(c.sortValue), Number(c.sortValue), c.tieId);
@@ -495,16 +525,66 @@ export const lessonMethods = {
           CROSS JOIN sources s_priv ON s_priv.scope_id = l.scope_id AND s_priv.source_id = je_priv.value
           WHERE s_priv.channel_type = 'private'
         )`;
-    const rows = this.db.prepare(`SELECT l.* FROM deepsea_lessons l
-      WHERE ${conds.join(' AND ')}
-        AND EXISTS (
-          SELECT 1 FROM json_each(l.source_ids) je
-          CROSS JOIN sources s ON s.scope_id = l.scope_id AND s.source_id = je.value AND s.retracted_at IS NULL
-        )${privateGuard}
-      ORDER BY l.created_at DESC, l.id DESC LIMIT ?`).all(...params, pageLimit + 1);
-    const hasMore = rows.length > pageLimit;
-    const pageRows = hasMore ? rows.slice(0, pageLimit) : rows;
-    const items = pageRows.map((r) => ({
+
+    const buildOutcomeMap = (lessonIds) => {
+      const map = new Map();
+      let outcomeRows;
+      if (lessonIds) {
+        if (!lessonIds.length) return map;
+        const marks = lessonIds.map(() => '?').join(', ');
+        outcomeRows = this.db.prepare(
+          `SELECT lesson_id, outcome, COUNT(*) AS cnt FROM lesson_outcomes
+           WHERE scope_id = ? AND lesson_id IN (${marks})
+           GROUP BY lesson_id, outcome`,
+        ).all(scopeId, ...lessonIds);
+      } else {
+        outcomeRows = this.db.prepare(
+          `SELECT lesson_id, outcome, COUNT(*) AS cnt FROM lesson_outcomes
+           WHERE scope_id = ?
+           GROUP BY lesson_id, outcome`,
+        ).all(scopeId);
+      }
+      for (const orow of outcomeRows) {
+        let entry = map.get(orow.lesson_id);
+        if (!entry) {
+          entry = { applied: 0, improved: 0, still_failing: 0 };
+          map.set(orow.lesson_id, entry);
+        }
+        if (Object.prototype.hasOwnProperty.call(entry, orow.outcome)) {
+          entry[orow.outcome] = Number(orow.cnt) || 0;
+        }
+      }
+      return map;
+    };
+
+    const parseSourceIds = (rawJson) => {
+      try {
+        const parsed = JSON.parse(rawJson);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const computeTelemetry = (r, outcomeMap) => {
+      const sourceIds = parseSourceIds(r.source_ids);
+      const activeCnt = Number(r.active_source_count);
+      const sourceCount = Number.isFinite(activeCnt) && activeCnt >= 0
+        ? activeCnt
+        : new Set(sourceIds).size;
+      const oc = outcomeMap.get(r.lesson_id) || { applied: 0, improved: 0, still_failing: 0 };
+      const outcomeCounts = { applied: oc.applied, improved: oc.improved, still_failing: oc.still_failing };
+      const recurrenceCount = sourceCount + outcomeCounts.still_failing;
+      return {
+        sourceIds,
+        sourceCount,
+        outcomeCounts,
+        recurrenceCount,
+        needsEscalation: recurrenceCount >= escThreshold,
+      };
+    };
+
+    const decryptRow = (r, telemetry) => ({
       lessonId: r.lesson_id,
       branch: r.branch,
       revision: r.revision,
@@ -514,12 +594,63 @@ export const lessonMethods = {
       fix: decLessonDetail(this, scopeId, r.id, 'fix', r.fix_cipher),
       reason: decLessonDetail(this, scopeId, r.id, 'reason', r.reason_cipher),
       supersededBy: r.superseded_by ?? null,
-      sourceIds: JSON.parse(r.source_ids),
+      sourceIds: telemetry.sourceIds,
+      sourceCount: telemetry.sourceCount,
+      outcomeCounts: telemetry.outcomeCounts,
+      recurrenceCount: telemetry.recurrenceCount,
+      needsEscalation: telemetry.needsEscalation,
       createdAt: r.created_at,
-    }));
-    const lastRow = pageRows[pageRows.length - 1];
-    const nextCursor = hasMore && lastRow ? encodeCursor(this.indexSecret, 'lessons', scopeId, lastRow.created_at, lastRow.id) : null;
-    return { items, nextCursor, hasMore };
+    });
+
+    const activeCountExpr = `(
+      SELECT COUNT(DISTINCT je_cnt.value) FROM json_each(l.source_ids) je_cnt
+      CROSS JOIN sources s_cnt ON s_cnt.scope_id = l.scope_id AND s_cnt.source_id = je_cnt.value AND s_cnt.retracted_at IS NULL
+    ) AS active_source_count`;
+
+    if (!useRecurrenceMode) {
+      const rows = this.db.prepare(`SELECT l.*, ${activeCountExpr} FROM deepsea_lessons l
+        WHERE ${conds.join(' AND ')}
+          AND EXISTS (
+            SELECT 1 FROM json_each(l.source_ids) je
+            CROSS JOIN sources s ON s.scope_id = l.scope_id AND s.source_id = je.value AND s.retracted_at IS NULL
+          )${privateGuard}
+        ORDER BY l.created_at DESC, l.id DESC LIMIT ?`).all(...params, pageLimit + 1);
+      const hasMore = rows.length > pageLimit;
+      const pageRows = hasMore ? rows.slice(0, pageLimit) : rows;
+      const outcomeMap = buildOutcomeMap([...new Set(pageRows.map((r) => r.lesson_id))]);
+      const items = pageRows.map((r) => decryptRow(r, computeTelemetry(r, outcomeMap)));
+      const lastRow = pageRows[pageRows.length - 1];
+      const nextCursor = hasMore && lastRow ? encodeCursor(this.indexSecret, 'lessons', scopeId, lastRow.created_at, lastRow.id) : null;
+      return { items, nextCursor, hasMore };
+    }
+
+    const rows = this.db.prepare(`SELECT l.*, ${activeCountExpr} FROM deepsea_lessons l
+      WHERE ${conds.join(' AND ')}
+        AND EXISTS (
+          SELECT 1 FROM json_each(l.source_ids) je
+          CROSS JOIN sources s ON s.scope_id = l.scope_id AND s.source_id = je.value AND s.retracted_at IS NULL
+        )${privateGuard}
+      ORDER BY l.created_at DESC, l.id DESC`).all(...params);
+    const outcomeMap = buildOutcomeMap(null);
+    let scored = rows.map((r) => ({ row: r, telemetry: computeTelemetry(r, outcomeMap) }));
+    if (escOnly) scored = scored.filter((entry) => entry.telemetry.needsEscalation);
+    if (minRec > 0) scored = scored.filter((entry) => entry.telemetry.recurrenceCount >= minRec);
+    if (sortBy === 'recurrence') {
+      scored.sort((a, b) => (
+        b.telemetry.recurrenceCount - a.telemetry.recurrenceCount
+        || b.telemetry.outcomeCounts.still_failing - a.telemetry.outcomeCounts.still_failing
+        || b.row.created_at - a.row.created_at
+        || b.row.revision - a.row.revision
+        || a.row.lesson_id.localeCompare(b.row.lesson_id)
+      ));
+    }
+    const hasMore = scored.length > pageLimit;
+    const pageEntries = scored.slice(0, pageLimit);
+    return {
+      items: pageEntries.map((entry) => decryptRow(entry.row, entry.telemetry)),
+      nextCursor: null,
+      hasMore,
+    };
   },
 
   /** Records a lesson application result (applied / improved / still_failing), with ACL check, optional supersede, and audit log. */

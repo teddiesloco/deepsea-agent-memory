@@ -3,7 +3,7 @@
 // and passive channel memory review queue with purity-gate redaction and provenance-aware cascade deletion.
 import { randomId } from '../crypto.js';
 import { invalid, memoryError, plainError } from '../errors.js';
-import { assertNoSensitive, assertPure, inspect, inspectInjectionOnly } from '../purity_gate.js';
+import { assertNoSensitive, assertPure, inspect, inspectInjectionOnly, redactSensitiveText } from '../purity_gate.js';
 import { escapeXml, estimateTokens, extractEntities, fold, tokenize } from '../text.js';
 import { checkId, checkText, clampLimit, toMs } from '../util.js';
 import { CHANNEL_TYPES } from './groups.js';
@@ -151,21 +151,6 @@ function clamp01(x) {
   return Math.max(0, Math.min(1, n));
 }
 
-function luhnCheck(digits) {
-  let sum = 0;
-  let alt = false;
-  for (let i = digits.length - 1; i >= 0; i -= 1) {
-    let n = digits.charCodeAt(i) - 48;
-    if (alt) {
-      n *= 2;
-      if (n > 9) n -= 9;
-    }
-    sum += n;
-    alt = !alt;
-  }
-  return sum % 10 === 0;
-}
-
 /**
  * Exact composite priority score for dreaming consolidation:
  * Score = 0.30 * Frequency(recall_count) + 0.35 * Relevance + 0.20 * Recency + 0.15 * Freshness
@@ -303,145 +288,25 @@ export function classifyPassiveText(text) {
   return 'projects';
 }
 
-function buildFoldIndexMap(raw) {
-  const nfc = String(raw ?? '').normalize('NFC');
-  let folded = '';
-  const map = [];
-  for (let i = 0; i < nfc.length; i += 1) {
-    const fch = fold(nfc[i]);
-    for (let k = 0; k < fch.length; k += 1) {
-      folded += fch[k];
-      map.push(i);
-    }
-  }
-  return { nfc, folded, map };
-}
+const PASSIVE_REDACT_TAGS = Object.freeze({
+  private_block: '[REDACTED_PRIVATE]',
+  secret_key: '[REDACTED_SECRET]',
+  credential: '[REDACTED_CREDENTIAL]',
+  email: '[REDACTED_EMAIL]',
+  date_of_birth: '[REDACTED_DOB]',
+  national_id: '[REDACTED_ID]',
+  bank_account: '[REDACTED_ACCOUNT]',
+  payment_card: '[REDACTED_CARD]',
+  phone: '[REDACTED_PHONE]',
+});
 
-function replaceFoldedMatches(raw, foldedRe, replacement) {
-  const { nfc, folded, map } = buildFoldIndexMap(raw);
-  const ranges = [];
-  const re = new RegExp(foldedRe.source, foldedRe.flags.includes('g') ? foldedRe.flags : `${foldedRe.flags}g`);
-  for (const m of folded.matchAll(re)) {
-    if (!m[0]) continue;
-    const fStart = m.index;
-    const fEnd = fStart + m[0].length - 1;
-    if (fStart >= map.length || fEnd >= map.length) continue;
-    const start = map[fStart];
-    let end = map[fEnd] + 1;
-    while (end < nfc.length && /[\u0300-\u036f]/.test(nfc[end])) end += 1;
-    if (ranges.length && start < ranges[ranges.length - 1].end) {
-      ranges[ranges.length - 1].end = Math.max(ranges[ranges.length - 1].end, end);
-    } else {
-      ranges.push({ start, end });
-    }
-  }
-  if (!ranges.length) return { text: nfc, count: 0 };
-  let out = '';
-  let cursor = 0;
-  for (const r of ranges) {
-    out += nfc.slice(cursor, r.start) + replacement;
-    cursor = r.end;
-  }
-  out += nfc.slice(cursor);
-  return { text: out, count: ranges.length };
-}
-
-function stripPrivateTags(raw) {
-  let count = 0;
-  const text = String(raw ?? '').replace(/<private(?=\s|>)[^>]*>[\s\S]*?(?:<\/private\s*>|$)/gi, () => {
-    count += 1;
-    return '[REDACTED_PRIVATE]';
-  });
-  return { text, count };
-}
-
-/**
- * Redacts PII & secrets aligned with purity_gate.SENSITIVE_CATEGORIES before storing/queuing.
- * Uses folded-span mapping so accented Vietnamese forms (mật khẩu, số tài khoản, CCCD, ngày sinh)
- * are redacted completely and verified cleanly by purity_gate.inspect().
- */
+/** Redacts PII & secrets aligned with purity_gate before storing/queuing. */
 function redactPassiveText(rawText) {
-  let cur = String(rawText ?? '').normalize('NFC');
-  let redactedCount = 0;
-  const redactedCategories = [];
-
-  const applyRaw = (cat, re, replacement) => {
-    let hits = 0;
-    cur = cur.replace(re, (m) => {
-      hits += 1;
-      return typeof replacement === 'function' ? replacement(m) : replacement;
-    });
-    if (hits > 0) {
-      redactedCount += hits;
-      redactedCategories.push(cat);
-    }
-  };
-
-  const applyFolded = (cat, re, replacement) => {
-    const res = replaceFoldedMatches(cur, re, replacement);
-    cur = res.text;
-    if (res.count > 0) {
-      redactedCount += res.count;
-      redactedCategories.push(cat);
-    }
-  };
-
-  // 1. Strip <private>...</private> blocks
-  const priv = stripPrivateTags(cur);
-  cur = priv.text;
-  if (priv.count > 0) {
-    redactedCount += priv.count;
-    redactedCategories.push('private_block');
-  }
-
-  // 2. Secret keys (PEM, API keys, AWS, GitHub, Slack, JWT, assigned secrets)
-  applyRaw('secret_key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, '[REDACTED_SECRET]');
-  applyRaw('secret_key', /\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?[A-Za-z0-9_-]{16,}\b/g, '[REDACTED_SECRET]');
-  applyRaw('secret_key', /\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED_SECRET]');
-  applyRaw('secret_key', /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, '[REDACTED_SECRET]');
-  applyRaw('secret_key', /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g, '[REDACTED_SECRET]');
-  applyRaw('secret_key', /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[REDACTED_SECRET]');
-  applyRaw('secret_key', /\b(?:api[_-]?key|secret|token|bearer)\b\s*[:=]\s*['"]?[A-Za-z0-9_\-./+]{16,}['"]?/gi, '[REDACTED_SECRET]');
-  applyRaw('secret_key', /\bBearer\s+[A-Za-z0-9._\-+/=]{16,}/g, '[REDACTED_SECRET]');
-
-  // 3. Credentials (Vietnamese + English)
-  applyFolded('credential', /\b(?:mat khau|password|passwd|pwd|passcode|ma pin|pin code|otp)\b\s*(?:la|is|=|:)\s*\S{3,}/g, '[REDACTED_CREDENTIAL]');
-
-  // 4. Emails
-  applyRaw('email', /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[REDACTED_EMAIL]');
-
-  // 5. Date of birth (Vietnamese + English)
-  applyFolded('date_of_birth', /\b(?:ngay sinh|sinh ngay|dob|date of birth|nam sinh)\b\s*[:=]?\s*\d{1,4}[/.-]\d{1,2}(?:[/.-]\d{2,4})?/g, '[REDACTED_DOB]');
-
-  // 6. National ID (labeled + standalone 12-digit leading-zero CCCD)
-  applyFolded('national_id', /\b(?:cccd|cmnd|cmt|can cuoc|chung minh|passport|ho chieu)\b[^\d\n]{0,20}\d{9,12}\b/g, '[REDACTED_ID]');
-  applyRaw('national_id', /(?<!\d)0\d{11}(?!\d)/g, '[REDACTED_ID]');
-
-  // 7. Bank accounts
-  applyFolded('bank_account', /\b(?:stk|so tai khoan|tai khoan ngan hang|account number|iban)\b[^\n]{0,40}?(?<!\d)\d{6,20}(?!\d)/g, '[REDACTED_ACCOUNT]');
-
-  // 8. Payment cards (Luhn verified)
-  let cardHits = 0;
-  cur = cur.replace(/(?<!\d)(?:\d[ -]?){13,19}(?!\d)/g, (match) => {
-    const digits = match.replace(/\D/g, '');
-    if (digits.length >= 13 && digits.length <= 19 && luhnCheck(digits)) {
-      cardHits += 1;
-      return '[REDACTED_CARD]';
-    }
-    return match;
-  });
-  if (cardHits > 0) {
-    redactedCount += cardHits;
-    redactedCategories.push('payment_card');
-  }
-
-  // 9. Phone numbers (Vietnam +84 / 0 + 9 digits)
-  applyRaw('phone', /(?<![\d.,])(?:\+?84|0)(?:[\s.-]?\d){9}(?![\d.,]*\d)/g, '[REDACTED_PHONE]');
-
+  const res = redactSensitiveText(rawText, { categoryTags: PASSIVE_REDACT_TAGS, collapseWhitespace: true });
   return {
-    text: cur.replace(/\s{2,}/g, ' ').trim(),
-    redactedCount,
-    redactedCategories: [...new Set(redactedCategories)],
+    text: res.text,
+    redactedCount: res.redactedCount,
+    redactedCategories: res.categories,
   };
 }
 

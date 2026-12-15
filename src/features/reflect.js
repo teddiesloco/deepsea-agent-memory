@@ -115,7 +115,7 @@ async function readResponseTextBounded(res, maxBytes) {
  * Loopback endpoints only by default to prevent SSRF; set allowRemote: true for an approved external endpoint.
  */
 export class HttpLlmReflector {
-  constructor({ endpoint, apiKey = '', model = 'local-reflect', timeoutMs = 8000, allowRemote = false, maxResponseBytes = MAX_REFLECTOR_RESPONSE_BYTES } = {}) {
+  constructor({ endpoint, apiKey = '', model = 'local-reflect', reasoningEffort = '', timeoutMs = 8000, allowRemote = false, maxResponseBytes = MAX_REFLECTOR_RESPONSE_BYTES } = {}) {
     if (!endpoint || (typeof endpoint !== 'string' && !(endpoint instanceof URL))) {
       throw new TypeError('reflector endpoint URL is required');
     }
@@ -136,6 +136,7 @@ export class HttpLlmReflector {
     this.endpoint = url;
     this.apiKey = String(apiKey || '');
     this.model = String(model || 'local-reflect');
+    this.reasoningEffort = String(reasoningEffort || '');
     const parsedTimeout = Number(timeoutMs);
     this.timeoutMs = Number.isFinite(parsedTimeout) ? Math.max(50, Math.min(120_000, Math.floor(parsedTimeout))) : 8000;
     this.allowRemote = Boolean(allowRemote);
@@ -174,6 +175,7 @@ export class HttpLlmReflector {
         headers,
         body: JSON.stringify({
           model: this.model,
+          ...(this.reasoningEffort ? { reasoning_effort: this.reasoningEffort } : {}),
           temperature: 0.1,
           response_format: { type: 'json_object' },
           messages: [

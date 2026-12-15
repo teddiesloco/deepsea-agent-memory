@@ -1,7 +1,7 @@
 // DeepSea Memory library entry point.
 export { DeepseaMemoryEngine, createEngine, DEFAULTS } from './engine.js';
 export { ERROR_CODES, MemoryError, memoryError, plainError, codeOf, statusCode, errorBody } from './errors.js';
-export { inspect as inspectContent, SENSITIVE_CATEGORIES } from './purity_gate.js';
+export { inspect as inspectContent, SENSITIVE_CATEGORIES, redactSensitiveOutput } from './purity_gate.js';
 export { parseTimeWindow, splitWindow } from './time_window.js';
 export { reconcileFactCandidate, AUTHORITY } from './features/vault.js';
 export { packContext, framingText, stripQueryEnvelope, LIMITS } from './features/recall.js';
@@ -11,7 +11,16 @@ export { encodeCursor, decodeCursor } from './cursor.js';
 export { HashingEncoder, HttpEncoderClient } from './encoder.js';
 export { startHttpServer, createHttpHandler } from './http_server.js';
 export { formatLegacyRecallProjection, dispatchLegacyRoute } from './http_legacy_adapter.js';
-export { runMcpServer, handleMcpMessage } from './mcp_server.js';
+export {
+  runMcpServer,
+  handleMcpMessage,
+  handleMcpPayload,
+  negotiateProtocolVersion,
+  MCP_PROTOCOL_VERSIONS,
+  LATEST_MCP_PROTOCOL_VERSION,
+} from './mcp_server.js';
+export { compressTextHeadroom, compressRecallResult, DEFAULT_HEADROOM_OPTS } from './features/headroom.js';
+export { extractCompressionProbes, evaluateCompressionProbes, PROBE_KINDS } from './features/compression_probes.js';
 export { AdaptiveVectorIndex, DEFAULT_ANN_THRESHOLD } from './vector_index.js';
 export {
   EmbeddingRouter,
@@ -32,6 +41,7 @@ export {
   installAgentIntegration,
   uninstallAgentIntegration,
   generateAgentConfig,
+  generateHookKit,
   SUPPORTED_AGENTS,
 } from './agent_installer.js';
 export {

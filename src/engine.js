@@ -33,6 +33,7 @@ import { backupSchedulerMethods } from './features/backup_scheduler.js';
 import { PERSON_PROFILE_POLICIES, personMethods } from './features/persons.js';
 import { mediaMethods } from './features/media.js';
 import { scopeSettingsMethods } from './features/scope_settings.js';
+import { handoffMethods } from './features/handoff.js';
 import { DEFAULT_ANN_THRESHOLD } from './vector_index.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { BoundedCache, positiveNumber } from './bounded_cache.js';
@@ -364,6 +365,7 @@ for (const methods of [
 // Image/video memory: separate block so it does not touch the mixin list above.
 Object.assign(DeepseaMemoryEngine.prototype, mediaMethods);
 Object.assign(DeepseaMemoryEngine.prototype, scopeSettingsMethods);
+Object.assign(DeepseaMemoryEngine.prototype, handoffMethods);
 
 export function createEngine(options) {
   return new DeepseaMemoryEngine(options);
