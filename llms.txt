@@ -12,23 +12,23 @@ DeepSea Memory runs in production as the memory layer behind several always-on A
 
 ## Install
 
-- [Install guide for AI agents](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/llms-install.md): unattended steps, key handling, verification and troubleshooting
-- [Agent skill](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/skills/deepsea-memory/SKILL.md): when and how to call the memory tools
-- [Quickstart](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/quickstart.md): run the server, store, recall, cite, revise, retract
+- [Install guide for AI agents](https://github.com/teddyloco/deepsea-agent-memory/blob/main/llms-install.md): unattended steps, key handling, verification and troubleshooting
+- [Agent skill](https://github.com/teddyloco/deepsea-agent-memory/blob/main/skills/deepsea-memory/SKILL.md): when and how to call the memory tools
+- [Quickstart](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/quickstart.md): run the server, store, recall, cite, revise, retract
 
 ## Docs
 
-- [README](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/README.md): 30-second evidence demo, the three capabilities with runnable proofs, use cases
-- [MCP server and tools](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/mcp.md): the 25 tools, per-agent setup, shared HTTP-backed bridge
-- [HTTP API and JS SDK](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/http-api.md): endpoints, error codes, authentication, SDK usage
-- [Security](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/security.md): encryption, purity gate, scopes, evidence handles, known limitations
-- [Architecture](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/architecture.md): engine, storage, recall pipeline, background passes
-- [Configuration](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/configuration.md): environment variables, embeddings, scheduled maintenance, CLI reference
-- [FAQ](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/faq.md)
+- [README](https://github.com/teddyloco/deepsea-agent-memory/blob/main/README.md): 30-second evidence demo, the three capabilities with runnable proofs, use cases
+- [MCP server and tools](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/mcp.md): the 25 tools, per-agent setup, shared HTTP-backed bridge
+- [HTTP API and JS SDK](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/http-api.md): endpoints, error codes, authentication, SDK usage
+- [Security](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/security.md): encryption, purity gate, scopes, evidence handles, known limitations
+- [Architecture](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/architecture.md): engine, storage, recall pipeline, background passes
+- [Configuration](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/configuration.md): environment variables, embeddings, scheduled maintenance, CLI reference
+- [FAQ](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/faq.md)
 
 ## Optional
 
-- [Contributing](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/CONTRIBUTING.md)
-- [Security policy](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/SECURITY.md)
-- [Changelog](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/teddyloco/deepsea-agent-memory/blob/main/CONTRIBUTING.md)
+- [Security policy](https://github.com/teddyloco/deepsea-agent-memory/blob/main/SECURITY.md)
+- [Changelog](https://github.com/teddyloco/deepsea-agent-memory/blob/main/CHANGELOG.md)
 - [npm package](https://www.npmjs.com/package/deepsea-memory)

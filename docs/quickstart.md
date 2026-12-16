@@ -22,7 +22,7 @@ This guide takes you from a fresh clone to a running memory server, a first stor
 ## 1. Get the code
 
 ```bash
-git clone https://github.com/teddiesloco/deepsea-agent-memory.git
+git clone https://github.com/teddyloco/deepsea-agent-memory.git
 cd deepsea-agent-memory
 npm test          # optional: runs the whole suite offline with node:test
 ```

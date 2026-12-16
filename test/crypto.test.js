@@ -45,3 +45,14 @@ test('CLI fails fast with exit 1 and a clear message for a placeholder or short 
     assert.match(r.stderr, re);
   }
 });
+
+test('randomId never emits 9+ consecutive digits or trips purity gate in metadata', async () => {
+  const { assertNoSensitive } = await import('../src/purity_gate.js');
+  const { randomId } = await import('../src/crypto.js');
+  for (let i = 0; i < 10000; i += 1) {
+    const id = randomId('pci');
+    assert.match(id, /^pci_[0-9a-f]{16}$/);
+    assert.doesNotMatch(id, /\d{9}/);
+    assert.doesNotThrow(() => assertNoSensitive({ passiveItemId: id }, 'meta'));
+  }
+});

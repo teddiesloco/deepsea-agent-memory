@@ -121,6 +121,6 @@
   </g>
 
   <line x1="80" y1="530" x2="1200" y2="530" stroke="#1d3d52" stroke-width="1"/>
-  <text x="80" y="572" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="20" fill="#8fb3c4">github.com/teddiesloco/deepsea-agent-memory</text>
+  <text x="80" y="572" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="20" fill="#8fb3c4">github.com/teddyloco/deepsea-agent-memory</text>
   <text x="1200" y="572" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="20" fill="#5d7f93" text-anchor="end">hybrid recall · knowledge graph · reflection</text>
 </svg>

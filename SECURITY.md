@@ -19,7 +19,7 @@ Use GitHub's private vulnerability reporting:
 
 1. Go to the repository's **Security** tab.
 2. Choose **Report a vulnerability**
-   (direct link: <https://github.com/teddiesloco/deepsea-agent-memory/security/advisories/new>).
+   (direct link: <https://github.com/teddyloco/deepsea-agent-memory/security/advisories/new>).
 3. Describe the issue, the affected version or commit, and the steps to reproduce it.
 
 Helpful details: a minimal proof of concept, the impact (for example cross-scope data exposure, authentication

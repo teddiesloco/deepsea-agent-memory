@@ -92,5 +92,5 @@ Initial public release under the Apache License 2.0.
 - **Project files**: Apache-2.0 `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, contribution guide, code of
   conduct, security policy, issue and pull request templates, CI and CodeQL workflows.
 
-[1.0.1]: https://github.com/teddiesloco/deepsea-agent-memory/releases/tag/v1.0.1
-[1.0.0]: https://github.com/teddiesloco/deepsea-agent-memory/releases/tag/v1.0.0
+[1.0.1]: https://github.com/teddyloco/deepsea-agent-memory/releases/tag/v1.0.1
+[1.0.0]: https://github.com/teddyloco/deepsea-agent-memory/releases/tag/v1.0.0

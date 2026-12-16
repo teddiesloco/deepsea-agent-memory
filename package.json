@@ -30,12 +30,12 @@
   "author": "AgentSea",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/teddiesloco/deepsea-agent-memory.git"
+    "url": "git+https://github.com/teddyloco/deepsea-agent-memory.git"
   },
   "bugs": {
-    "url": "https://github.com/teddiesloco/deepsea-agent-memory/issues"
+    "url": "https://github.com/teddyloco/deepsea-agent-memory/issues"
   },
-  "homepage": "https://github.com/teddiesloco/deepsea-agent-memory#readme",
+  "homepage": "https://github.com/teddyloco/deepsea-agent-memory#readme",
   "type": "module",
   "main": "./src/index.js",
   "bin": {

@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0e7c86" alt="License: Apache-2.0"></a>
-  <a href="https://github.com/teddiesloco/deepsea-agent-memory/actions/workflows/ci.yml"><img src="https://github.com/teddiesloco/deepsea-agent-memory/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/teddyloco/deepsea-agent-memory/actions/workflows/ci.yml"><img src="https://github.com/teddyloco/deepsea-agent-memory/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://www.npmjs.com/package/deepsea-memory"><img src="https://img.shields.io/npm/v/deepsea-memory" alt="npm version"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A522.13-3c873a?logo=node.js&logoColor=white" alt="Node.js >= 22.13">
   <a href="docs/mcp.md"><img src="https://img.shields.io/badge/MCP-25_tools-0b3954" alt="MCP: 25 tools"></a>
@@ -44,7 +44,7 @@ It is one Node.js process with zero npm runtime dependencies, an MCP server with
 Paste this into Claude Code, Cursor, Codex, Cline, Antigravity or any other coding agent:
 
 ```text
-Install DeepSea Memory for me: follow https://github.com/teddiesloco/deepsea-agent-memory/blob/main/llms-install.md
+Install DeepSea Memory for me: follow https://github.com/teddyloco/deepsea-agent-memory/blob/main/llms-install.md
 Use the encryption key flow from that file, wire it into the agent I am using right now, verify that the 25 memory tools are available, and then read skills/deepsea-memory/SKILL.md in the same repository so you know how to use them.
 ```
 
@@ -247,7 +247,7 @@ ds kg/as-of -G --data-urlencode scopeId=demo                                  | 
 You need **Node.js 22.13 or newer**. From npm, `npx -y deepsea-memory@latest serve --db ./data/deepsea.db` runs the server with nothing installed. From a clone:
 
 ```bash
-git clone https://github.com/teddiesloco/deepsea-agent-memory.git
+git clone https://github.com/teddyloco/deepsea-agent-memory.git
 cd deepsea-agent-memory
 
 # 1. A 256-bit key encrypts everything at rest. Losing it means losing the data: store it in a secret manager.
@@ -494,7 +494,7 @@ All variables, with defaults and allowed values: [docs/configuration.md](docs/co
 - [ ] Streamable HTTP transport for MCP
 - [ ] Docker image
 
-Ideas and votes are welcome in [GitHub Issues](https://github.com/teddiesloco/deepsea-agent-memory/issues).
+Ideas and votes are welcome in [GitHub Issues](https://github.com/teddyloco/deepsea-agent-memory/issues).
 
 ## Contributing
 
@@ -517,5 +517,5 @@ DeepSea Memory includes JavaScript ports of selected algorithms from permissivel
 ---
 
 <p align="center">
-  If DeepSea Memory helps your agents remember, please <a href="https://github.com/teddiesloco/deepsea-agent-memory">star the repo</a>. It helps other people find it.
+  If DeepSea Memory helps your agents remember, please <a href="https://github.com/teddyloco/deepsea-agent-memory">star the repo</a>. It helps other people find it.
 </p>

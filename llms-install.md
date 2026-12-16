@@ -97,7 +97,7 @@ The server binds to loopback by default; keep it that way unless a TLS reverse p
 
 ## 5. Teach yourself how to use it
 
-Read [skills/deepsea-memory/SKILL.md](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/skills/deepsea-memory/SKILL.md). If your client supports skills (Claude Code), copy that folder to `~/.claude/skills/deepsea-memory/` (user-wide) or `.claude/skills/deepsea-memory/` (this project). Otherwise add its "Memory" rules to the project's `AGENTS.md`, `CLAUDE.md` or rules file.
+Read [skills/deepsea-memory/SKILL.md](https://github.com/teddyloco/deepsea-agent-memory/blob/main/skills/deepsea-memory/SKILL.md). If your client supports skills (Claude Code), copy that folder to `~/.claude/skills/deepsea-memory/` (user-wide) or `.claude/skills/deepsea-memory/` (this project). Otherwise add its "Memory" rules to the project's `AGENTS.md`, `CLAUDE.md` or rules file.
 
 ## Troubleshooting
 
@@ -121,4 +121,4 @@ Read [skills/deepsea-memory/SKILL.md](https://github.com/teddiesloco/deepsea-age
 
 Delete the `deepsea-memory` entry from the config file that `init` wrote (the `# BEGIN deepsea-memory` ... `# END deepsea-memory` block in `.codex/config.toml`). To erase data, delete the database file and `~/.deepsea/encryption.key`.
 
-More: [README](https://github.com/teddiesloco/deepsea-agent-memory#readme) · [MCP tools](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/mcp.md) · [Configuration](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/configuration.md) · [Security](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/docs/security.md)
+More: [README](https://github.com/teddyloco/deepsea-agent-memory#readme) · [MCP tools](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/mcp.md) · [Configuration](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/configuration.md) · [Security](https://github.com/teddyloco/deepsea-agent-memory/blob/main/docs/security.md)

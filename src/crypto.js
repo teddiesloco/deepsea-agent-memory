@@ -91,14 +91,20 @@ const ID_POOL_SIZE = 4096;
 let idPool = randomBytes(ID_POOL_SIZE);
 let idPoolOffset = 0;
 
+const LONG_DIGIT_RUN_RE = /\d{9}/;
+
 export function randomId(prefix) {
-  if (idPoolOffset + 8 > ID_POOL_SIZE) {
-    idPool = randomBytes(ID_POOL_SIZE);
-    idPoolOffset = 0;
+  while (true) {
+    if (idPoolOffset + 8 > ID_POOL_SIZE) {
+      idPool = randomBytes(ID_POOL_SIZE);
+      idPoolOffset = 0;
+    }
+    const hex = idPool.toString('hex', idPoolOffset, idPoolOffset + 8);
+    idPoolOffset += 8;
+    // Avoid 9+ consecutive decimal digits so internal IDs stored in metadata
+    // never trip purity-gate phone, national-id, or payment-card patterns.
+    if (!LONG_DIGIT_RUN_RE.test(hex)) return `${prefix}_${hex}`;
   }
-  const hex = idPool.toString('hex', idPoolOffset, idPoolOffset + 8);
-  idPoolOffset += 8;
-  return `${prefix}_${hex}`;
 }
 export const randomSecret = (prefix, bytes = 24) => `${prefix}_${randomBytes(bytes).toString('base64url')}`;
 

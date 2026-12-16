@@ -5,11 +5,11 @@ description: Long-term memory for coding agents through the DeepSea Memory MCP s
 
 # DeepSea Memory
 
-DeepSea Memory is an open-source MCP memory server: one encrypted SQLite file, hybrid recall, citations you can verify, a time-versioned knowledge graph. Its tools are named `memory_*`. This skill says when to call them and how to keep memory clean. Repository: https://github.com/teddiesloco/deepsea-agent-memory
+DeepSea Memory is an open-source MCP memory server: one encrypted SQLite file, hybrid recall, citations you can verify, a time-versioned knowledge graph. Its tools are named `memory_*`. This skill says when to call them and how to keep memory clean. Repository: https://github.com/teddyloco/deepsea-agent-memory
 
 ## Install (only if the `memory_*` tools are not available)
 
-Follow [llms-install.md](https://github.com/teddiesloco/deepsea-agent-memory/blob/main/llms-install.md). Short form:
+Follow [llms-install.md](https://github.com/teddyloco/deepsea-agent-memory/blob/main/llms-install.md). Short form:
 
 ```bash
 node -v                                   # needs v22.13 or newer

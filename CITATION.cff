@@ -8,8 +8,8 @@ abstract: >-
 type: software
 authors:
   - name: "AgentSea"
-repository-code: "https://github.com/teddiesloco/deepsea-agent-memory"
-url: "https://github.com/teddiesloco/deepsea-agent-memory"
+repository-code: "https://github.com/teddyloco/deepsea-agent-memory"
+url: "https://github.com/teddyloco/deepsea-agent-memory"
 license: Apache-2.0
 version: 1.0.1
 date-released: "2026-12-10"

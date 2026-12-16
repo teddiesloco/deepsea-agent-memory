@@ -5,7 +5,7 @@ proposals are all welcome. By participating you agree to follow the [Code of Con
 
 ## Ways to contribute
 
-- **Report a bug** or **request a feature** using the [issue templates](https://github.com/teddiesloco/deepsea-agent-memory/issues/new/choose).
+- **Report a bug** or **request a feature** using the [issue templates](https://github.com/teddyloco/deepsea-agent-memory/issues/new/choose).
 - **Report a security problem privately** — see [SECURITY.md](SECURITY.md). Never open a public issue for a vulnerability.
 - **Send a pull request.** For anything larger than a small fix, please open an issue first so we can agree on the approach.
 
@@ -14,7 +14,7 @@ proposals are all welcome. By participating you agree to follow the [Code of Con
 Requirements: **Node.js >= 22.13** and git. There is nothing to install: the project has **zero npm dependencies**.
 
 ```bash
-git clone https://github.com/teddiesloco/deepsea-agent-memory.git
+git clone https://github.com/teddyloco/deepsea-agent-memory.git
 cd deepsea-agent-memory
 npm test          # runs the whole suite with the built-in node:test runner
 npm start         # starts the HTTP API (see README for the required environment variables)

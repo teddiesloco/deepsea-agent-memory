@@ -62,7 +62,7 @@ Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through GitHub's
 private reporting feature on this repository: open the **Security** tab and
 choose **Report a vulnerability**
-(<https://github.com/teddiesloco/deepsea-agent-memory/security/advisories/new>),
+(<https://github.com/teddyloco/deepsea-agent-memory/security/advisories/new>),
 and state in the report that it concerns a Code of Conduct matter.
 All complaints will be reviewed and investigated promptly and fairly.
 
