@@ -1,5 +1,6 @@
 {
   "name": "deepsea-memory",
+  "mcpName": "io.github.teddyloco/deepsea-memory",
   "version": "1.1.0-dev",
   "description": "DeepSea Memory: the open-source memory database for AI agents. An MCP-native long-term memory layer (HTTP API, JS SDK) in a single encrypted SQLite file, with hybrid recall, a bitemporal knowledge graph, provenance and scoped access control. Zero dependencies.",
   "keywords": [
@@ -67,6 +68,8 @@
     "CHANGELOG.md",
     "LICENSE",
     "NOTICE",
+    "TRADEMARKS.md",
+    "server.json",
     "THIRD_PARTY_NOTICES.md",
     "LICENSES"
   ],

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.teddyloco/deepsea-memory",
+  "title": "DeepSea Memory",
+  "description": "Encrypted, single-file SQLite memory with signed citations and hybrid recall.",
+  "websiteUrl": "https://github.com/teddyloco/deepsea-agent-memory",
+  "repository": {
+    "url": "https://github.com/teddyloco/deepsea-agent-memory",
+    "source": "github"
+  },
+  "version": "1.1.0-dev",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "deepsea-memory",
+      "version": "1.1.0-dev",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Run the MCP bridge over stdio."
+        },
+        {
+          "type": "named",
+          "name": "--db",
+          "description": "Path to the encrypted SQLite database file (defaults to DEEPSEA_DB_PATH or :memory:).",
+          "format": "filepath",
+          "isRequired": false
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "DEEPSEA_ENCRYPTION_KEY",
+          "description": "64-character hex encryption key (required whenever using a file database; optional for :memory:).",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "DEEPSEA_DB_PATH",
+          "description": "Optional fallback path to the encrypted SQLite database file when --db is omitted.",
+          "format": "filepath",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
